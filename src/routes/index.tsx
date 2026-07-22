@@ -755,6 +755,69 @@ function ActionCard({ title, items }: { title: string; items: string[] }) {
   );
 }
 
+function FactCard({
+  title,
+  hint,
+  tone,
+  items,
+}: {
+  title: string;
+  hint: string;
+  tone: "fact" | "inference" | "assumption";
+  items: string[];
+}) {
+  const border =
+    tone === "fact"
+      ? "border-primary/40"
+      : tone === "inference"
+        ? "border-orange-500/40"
+        : "border-yellow-500/40";
+  const dot =
+    tone === "fact"
+      ? "bg-primary"
+      : tone === "inference"
+        ? "bg-orange-400"
+        : "bg-yellow-400";
+  return (
+    <div className={`rounded-xl border bg-card/50 p-5 ${border}`}>
+      <div className="mb-1 flex items-center gap-2 text-sm font-medium">
+        <span className={`h-1.5 w-1.5 rounded-full ${dot}`} />
+        {title}
+      </div>
+      <div className="mb-3 text-[11px] text-muted-foreground">{hint}</div>
+      <ul className="space-y-2 text-sm leading-7">
+        {items.map((s, i) => (
+          <li key={i} className="text-foreground/90">
+            · {s}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function ActionCardImpl_unused() { /* placeholder to keep diff simple */ }
+function _keep(): void { void ActionCardImpl_unused; }
+
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+function _actionCardTypeCheck(_: typeof ActionCard) {}
+
+function ActionCardOriginal({ title, items }: { title: string; items: string[] }) {
+  return (
+    <div className="rounded-xl border border-border bg-card/50 p-5">
+      <div className="mb-3 text-sm font-medium">{title}</div>
+      <ol className="space-y-2 text-sm leading-7">
+        {items.map((s, i) => (
+          <li key={i} className="flex gap-2">
+            <span className="text-primary">{i + 1}.</span>
+            <span>{s}</span>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
 /* -------------------- shared helpers -------------------- */
 
 function tagLabel(tag: NonNullable<QAItem["targetDimension"]>): string {
