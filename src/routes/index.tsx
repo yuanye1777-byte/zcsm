@@ -145,7 +145,7 @@ function Home({
             "radial-gradient(ellipse at 50% 30%, black 40%, transparent 75%)",
         }}
       />
-      <div className="relative mx-auto max-w-4xl px-6 pt-20 pb-16">
+      <div className="relative mx-auto max-w-4xl px-4 pt-14 pb-12 sm:px-6 sm:pt-20 sm:pb-16">
         <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-border/70 bg-card/60 px-3 py-1 text-xs text-muted-foreground backdrop-blur">
           <span className="h-1.5 w-1.5 rounded-full bg-primary" />
           职场局势 AI 分析工具
