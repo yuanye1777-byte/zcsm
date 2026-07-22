@@ -747,12 +747,14 @@ function ClassifiedStrip({
   c: Classified;
   inline?: boolean;
 }) {
-  const items: { kind: keyof typeof STATEMENT_LABEL; count: number }[] = [
-    { kind: "fact", count: c.facts.length },
-    { kind: "emotion", count: c.emotions.length },
-    { kind: "judgment", count: c.judgments.length },
-    { kind: "inference", count: c.inferences.length },
-  ].filter((x) => x.count > 0);
+  const items = (
+    [
+      { kind: "fact", count: c.facts.length },
+      { kind: "emotion", count: c.emotions.length },
+      { kind: "judgment", count: c.judgments.length },
+      { kind: "inference", count: c.inferences.length },
+    ] as { kind: keyof typeof STATEMENT_LABEL; count: number }[]
+  ).filter((x) => x.count > 0);
   if (items.length === 0) return null;
   const styleFor = (k: string) =>
     k === "fact"
