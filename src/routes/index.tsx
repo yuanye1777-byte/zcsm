@@ -249,23 +249,25 @@ function Interview({
   onBack: () => void;
 }) {
   const [currentQ, setCurrentQ] = useState<string | null>(null);
+  const [currentTag, setCurrentTag] = useState<QAItem["targetDimension"]>();
   const [loading, setLoading] = useState(false);
   const [answer, setAnswer] = useState("");
   const [done, setDone] = useState(false);
   const [round, setRound] = useState(0);
-  const MIN_ROUNDS = 6;
-  const MAX_ROUNDS = 9;
+  const [lastClassified, setLastClassified] = useState<Classified | null>(null);
   const ref = useRef<HTMLTextAreaElement>(null);
+  const TARGET_ROUNDS = 7; // 进度条参照值
 
   useEffect(() => {
     let cancel = false;
     setLoading(true);
     aiService.nextQuestion(initial, history).then((res) => {
       if (cancel) return;
-      if (res.done || round >= MAX_ROUNDS) {
+      if (res.done) {
         setDone(true);
       } else {
         setCurrentQ(res.question ?? null);
+        setCurrentTag(res.targetDimension);
       }
       setLoading(false);
       setTimeout(() => ref.current?.focus(), 50);
@@ -276,17 +278,31 @@ function Interview({
      
   }, [round]);
 
-  const submit = () => {
+  const submit = async () => {
     if (!answer.trim() || !currentQ) return;
-    const next = [...history, { question: currentQ, answer: answer.trim() }];
+    const classified = await aiService.classify(answer.trim());
+    setLastClassified(classified);
+    const next: QAItem[] = [
+      ...history,
+      {
+        question: currentQ,
+        answer: answer.trim(),
+        classified,
+        targetDimension: currentTag,
+      },
+    ];
     setHistory(next);
     setAnswer("");
     setCurrentQ(null);
+    setCurrentTag(undefined);
     setRound((r) => r + 1);
   };
 
-  const canFinish = history.length >= MIN_ROUNDS;
-  const progress = Math.min(100, Math.round((history.length / MIN_ROUNDS) * 100));
+  const canFinish = canFinishEarly(history);
+  const progress = Math.min(
+    100,
+    Math.round((history.length / TARGET_ROUNDS) * 100),
+  );
 
   return (
     <section className="mx-auto max-w-3xl px-6 py-14">
