@@ -2,10 +2,13 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import {
   aiService,
+  canFinishEarly,
   DIMENSION_LABEL,
+  STATEMENT_LABEL,
+  type Classified,
   type QAItem,
   type Report,
-} from "@/lib/ai-service";
+} from "@/lib/ai";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -40,6 +43,7 @@ function Index() {
     <div className="min-h-screen bg-background text-foreground">
       <TopBar />
       {stage === "home" && (
+        <div key="home" className="animate-fade-in">
         <Home
           initial={initial}
           setInitial={setInitial}
@@ -50,8 +54,10 @@ function Index() {
             setStage("interview");
           }}
         />
+        </div>
       )}
       {stage === "interview" && (
+        <div key="interview" className="animate-fade-in">
         <Interview
           initial={initial}
           history={history}
@@ -59,8 +65,10 @@ function Index() {
           onDone={() => setStage("scanning")}
           onBack={() => setStage("home")}
         />
+        </div>
       )}
       {stage === "scanning" && (
+        <div key="scanning" className="animate-fade-in">
         <Scanning
           onDone={async () => {
             const r = await aiService.generateReport(initial, history);
@@ -68,8 +76,10 @@ function Index() {
             setStage("report");
           }}
         />
+        </div>
       )}
       {stage === "report" && report && (
+        <div key="report" className="animate-fade-in">
         <ReportView
           report={report}
           onRestart={() => {
@@ -79,6 +89,7 @@ function Index() {
             setStage("home");
           }}
         />
+        </div>
       )}
       <Footer />
     </div>
