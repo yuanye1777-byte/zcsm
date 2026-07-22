@@ -48,7 +48,7 @@ function pickTopSignals(dims: DimensionScore[], factsFallback: string[]): string
     return [
       "暂无强信号：从你目前的描述来看，尚不足以判定为架空。",
       "但仍存在若干弱信号，值得未来 30 天持续观察。",
-      "建议按下方"未来观察"清单记录事件。",
+      "建议按下方「未来观察」清单记录事件。",
     ];
   }
   return uniq;
