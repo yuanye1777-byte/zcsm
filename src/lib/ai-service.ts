@@ -119,38 +119,34 @@ export const mockAiService: AIService = {
 
   async generateReport(initial, history) {
     const all = initial + " " + history.map((h) => h.answer).join(" ");
-    const dims: DimensionScore[] = [
+    const dimsRaw = [
       {
-        key: "power",
+        key: "power" as Dimension,
         score: scoreFromText(all, ["决策", "拍板", "不让我", "不再由我", "变少", "被拿走", "绕过"]),
-        level: "",
         explain: "根据你描述的决策权和核心工作变化综合评估。",
       },
       {
-        key: "resource",
+        key: "resource" as Dimension,
         score: scoreFromText(all, ["项目", "客户", "预算", "权限", "转移", "交给", "分走"]),
-        level: "",
         explain: "根据核心资源是否被转移、是否出现新的承接者综合评估。",
       },
       {
-        key: "info",
+        key: "info" as Dimension,
         score: scoreFromText(all, ["不知道", "没通知", "最后才", "会议", "群里", "别人告诉我"]),
-        level: "",
         explain: "根据关键信息触达速度与渠道变化综合评估。",
       },
       {
-        key: "relation",
+        key: "relation" as Dimension,
         score: scoreFromText(all, ["领导", "不找我", "绕过", "冷淡", "不再", "私下"]),
-        level: "",
         explain: "根据与关键上级 / 同级的互动频率与信任信号综合评估。",
       },
       {
-        key: "replace",
+        key: "replace" as Dimension,
         score: scoreFromText(all, ["新人", "接手", "同事", "顶替", "熟悉我的", "对接我的"]),
-        level: "",
         explain: "根据是否已经出现潜在承接者、承接深度综合评估。",
       },
-    ].map((d) => ({ ...d, level: levelOf(d.score) }));
+    ];
+    const dims: DimensionScore[] = dimsRaw.map((d) => ({ ...d, level: levelOf(d.score) }));
 
     const totalScore = Math.round(dims.reduce((a, b) => a + b.score, 0) / dims.length);
     const totalLevel = levelOf(totalScore);
