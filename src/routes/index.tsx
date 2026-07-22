@@ -730,3 +730,55 @@ function ActionCard({ title, items }: { title: string; items: string[] }) {
     </div>
   );
 }
+
+/* -------------------- shared helpers -------------------- */
+
+function tagLabel(tag: NonNullable<QAItem["targetDimension"]>): string {
+  if (tag === "clarify") return "澄清";
+  if (tag === "reverse") return "反向验证";
+  if (tag === "trend") return "时间趋势";
+  return DIMENSION_LABEL[tag];
+}
+
+function ClassifiedStrip({
+  c,
+  inline = false,
+}: {
+  c: Classified;
+  inline?: boolean;
+}) {
+  const items: { kind: keyof typeof STATEMENT_LABEL; count: number }[] = [
+    { kind: "fact", count: c.facts.length },
+    { kind: "emotion", count: c.emotions.length },
+    { kind: "judgment", count: c.judgments.length },
+    { kind: "inference", count: c.inferences.length },
+  ].filter((x) => x.count > 0);
+  if (items.length === 0) return null;
+  const styleFor = (k: string) =>
+    k === "fact"
+      ? "border-primary/40 text-foreground/90"
+      : k === "emotion"
+        ? "border-border text-muted-foreground"
+        : k === "judgment"
+          ? "border-yellow-500/40 text-yellow-200/90"
+          : "border-orange-500/40 text-orange-200/90";
+  return (
+    <div
+      className={`flex flex-wrap gap-1.5 ${inline ? "mt-2" : "mt-1"} text-[11px]`}
+    >
+      {items.map((it) => (
+        <span
+          key={it.kind}
+          className={`rounded border bg-card/40 px-1.5 py-0.5 ${styleFor(it.kind)}`}
+        >
+          {STATEMENT_LABEL[it.kind]} × {it.count}
+        </span>
+      ))}
+      {c.reverseEvidence.length > 0 && (
+        <span className="rounded border border-emerald-500/40 bg-card/40 px-1.5 py-0.5 text-emerald-200/90">
+          反向证据 × {c.reverseEvidence.length}
+        </span>
+      )}
+    </div>
+  );
+}
