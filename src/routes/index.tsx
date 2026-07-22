@@ -19,10 +19,10 @@ export const Route = createFileRoute("/")({
         content:
           "AI职场X光——通过权力、资源、信息、关系、替代风险五个维度，帮你判断自己是否正在被架空、边缘化或面临替代风险。",
       },
-      { property: "og:title", content: "AI职场X光｜被架空检测器" },
+      { property: "og:title", content: "AI职场X光｜看见你没看见的职场变化" },
       {
         property: "og:description",
-        content: "输入你的职场处境，AI 用五个维度帮你完成一次职场 X 光扫描。",
+        content: "AI职场X光——通过权力、资源、信息、关系、替代风险五个维度，帮你判断自己是否正在被架空、边缘化或面临替代风险。",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

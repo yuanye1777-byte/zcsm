@@ -77,14 +77,18 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Lovable App" },
-      { name: "description", content: "Lovable Generated Project" },
+      { title: "AI职场X光｜看见你没看见的职场变化" },
+      { name: "description", content: "AI职场X光——通过权力、资源、信息、关系、替代风险五个维度，帮你判断自己是否正在被架空、边缘化或面临替代风险。" },
       { name: "author", content: "Lovable" },
-      { property: "og:title", content: "Lovable App" },
-      { property: "og:description", content: "Lovable Generated Project" },
+      { property: "og:title", content: "AI职场X光｜看见你没看见的职场变化" },
+      { property: "og:description", content: "AI职场X光——通过权力、资源、信息、关系、替代风险五个维度，帮你判断自己是否正在被架空、边缘化或面临替代风险。" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:site", content: "@Lovable" },
+      { name: "twitter:title", content: "AI职场X光｜看见你没看见的职场变化" },
+      { name: "twitter:description", content: "AI职场X光——通过权力、资源、信息、关系、替代风险五个维度，帮你判断自己是否正在被架空、边缘化或面临替代风险。" },
+      { property: "og:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/2c10fa91-2321-48d2-a973-c8153da12ee1/id-preview-2ebeda9e--0b2ac73c-5f43-41b4-b386-1cb99bc7dfa8.lovable.app-1784704151096.png" },
+      { name: "twitter:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/2c10fa91-2321-48d2-a973-c8153da12ee1/id-preview-2ebeda9e--0b2ac73c-5f43-41b4-b386-1cb99bc7dfa8.lovable.app-1784704151096.png" },
     ],
     links: [
       {
