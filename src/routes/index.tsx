@@ -2,10 +2,13 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import {
   aiService,
+  canFinishEarly,
   DIMENSION_LABEL,
+  STATEMENT_LABEL,
+  type Classified,
   type QAItem,
   type Report,
-} from "@/lib/ai-service";
+} from "@/lib/ai";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -40,6 +43,7 @@ function Index() {
     <div className="min-h-screen bg-background text-foreground">
       <TopBar />
       {stage === "home" && (
+        <div key="home" className="animate-fade-in">
         <Home
           initial={initial}
           setInitial={setInitial}
@@ -50,8 +54,10 @@ function Index() {
             setStage("interview");
           }}
         />
+        </div>
       )}
       {stage === "interview" && (
+        <div key="interview" className="animate-fade-in">
         <Interview
           initial={initial}
           history={history}
@@ -59,8 +65,10 @@ function Index() {
           onDone={() => setStage("scanning")}
           onBack={() => setStage("home")}
         />
+        </div>
       )}
       {stage === "scanning" && (
+        <div key="scanning" className="animate-fade-in">
         <Scanning
           onDone={async () => {
             const r = await aiService.generateReport(initial, history);
@@ -68,8 +76,10 @@ function Index() {
             setStage("report");
           }}
         />
+        </div>
       )}
       {stage === "report" && report && (
+        <div key="report" className="animate-fade-in">
         <ReportView
           report={report}
           onRestart={() => {
@@ -79,6 +89,7 @@ function Index() {
             setStage("home");
           }}
         />
+        </div>
       )}
       <Footer />
     </div>
@@ -134,7 +145,7 @@ function Home({
             "radial-gradient(ellipse at 50% 30%, black 40%, transparent 75%)",
         }}
       />
-      <div className="relative mx-auto max-w-4xl px-6 pt-20 pb-16">
+      <div className="relative mx-auto max-w-4xl px-4 pt-14 pb-12 sm:px-6 sm:pt-20 sm:pb-16">
         <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-border/70 bg-card/60 px-3 py-1 text-xs text-muted-foreground backdrop-blur">
           <span className="h-1.5 w-1.5 rounded-full bg-primary" />
           职场局势 AI 分析工具
@@ -238,23 +249,25 @@ function Interview({
   onBack: () => void;
 }) {
   const [currentQ, setCurrentQ] = useState<string | null>(null);
+  const [currentTag, setCurrentTag] = useState<QAItem["targetDimension"]>();
   const [loading, setLoading] = useState(false);
   const [answer, setAnswer] = useState("");
   const [done, setDone] = useState(false);
   const [round, setRound] = useState(0);
-  const MIN_ROUNDS = 6;
-  const MAX_ROUNDS = 9;
+  const [lastClassified, setLastClassified] = useState<Classified | null>(null);
   const ref = useRef<HTMLTextAreaElement>(null);
+  const TARGET_ROUNDS = 7; // 进度条参照值
 
   useEffect(() => {
     let cancel = false;
     setLoading(true);
     aiService.nextQuestion(initial, history).then((res) => {
       if (cancel) return;
-      if (res.done || round >= MAX_ROUNDS) {
+      if (res.done) {
         setDone(true);
       } else {
         setCurrentQ(res.question ?? null);
+        setCurrentTag(res.targetDimension);
       }
       setLoading(false);
       setTimeout(() => ref.current?.focus(), 50);
@@ -265,25 +278,46 @@ function Interview({
      
   }, [round]);
 
-  const submit = () => {
+  const submit = async () => {
     if (!answer.trim() || !currentQ) return;
-    const next = [...history, { question: currentQ, answer: answer.trim() }];
+    const classified = await aiService.classify(answer.trim());
+    setLastClassified(classified);
+    const next: QAItem[] = [
+      ...history,
+      {
+        question: currentQ,
+        answer: answer.trim(),
+        classified,
+        targetDimension: currentTag,
+      },
+    ];
     setHistory(next);
     setAnswer("");
     setCurrentQ(null);
+    setCurrentTag(undefined);
     setRound((r) => r + 1);
   };
 
-  const canFinish = history.length >= MIN_ROUNDS;
-  const progress = Math.min(100, Math.round((history.length / MIN_ROUNDS) * 100));
+  const canFinish = canFinishEarly(history);
+  const progress = Math.min(
+    100,
+    Math.round((history.length / TARGET_ROUNDS) * 100),
+  );
 
   return (
-    <section className="mx-auto max-w-3xl px-6 py-14">
+    <section className="mx-auto max-w-3xl px-4 py-10 sm:px-6 sm:py-14">
       <div className="mb-8 flex items-center justify-between text-xs text-muted-foreground">
         <button onClick={onBack} className="hover:text-foreground">
           ← 返回
         </button>
-        <span>AI 动态问诊 · 第 {history.length + (done ? 0 : 1)} 轮</span>
+        <span>
+          AI 动态问诊 · 第 {history.length + (done ? 0 : 1)} 轮
+          {currentTag && !done && (
+            <span className="ml-2 rounded border border-border/70 bg-secondary/60 px-1.5 py-0.5 text-[10px] text-foreground/80">
+              {tagLabel(currentTag)}
+            </span>
+          )}
+        </span>
       </div>
 
       <div className="mb-6 h-[3px] w-full overflow-hidden rounded-full bg-secondary">
@@ -296,9 +330,14 @@ function Interview({
       {/* 历史 */}
       <div className="mb-8 space-y-6">
         {history.map((h, i) => (
-          <div key={i} className="space-y-2">
-            <div className="text-xs uppercase tracking-widest text-muted-foreground">
-              Q{i + 1} · AI
+          <div key={i} className="space-y-2 animate-fade-in">
+            <div className="flex items-center gap-2 text-xs uppercase tracking-widest text-muted-foreground">
+              <span>Q{i + 1} · AI</span>
+              {h.targetDimension && (
+                <span className="rounded border border-border/70 bg-secondary/60 px-1.5 py-0.5 text-[10px] normal-case tracking-normal text-foreground/70">
+                  {tagLabel(h.targetDimension)}
+                </span>
+              )}
             </div>
             <div className="rounded-lg border border-border/60 bg-card/40 p-4 text-sm leading-7">
               {h.question}
@@ -306,6 +345,7 @@ function Interview({
             <div className="rounded-lg border border-border/40 bg-secondary/40 p-4 text-sm leading-7 text-foreground/90">
               {h.answer}
             </div>
+            {h.classified && <ClassifiedStrip c={h.classified} />}
           </div>
         ))}
       </div>
@@ -336,11 +376,17 @@ function Interview({
             placeholder="尽量描述具体的行为和事实，而不是感受。Ctrl / ⌘ + Enter 提交。"
             className="min-h-[120px] w-full resize-none rounded-lg border border-border bg-card/60 p-4 text-[15px] leading-7 outline-none focus:border-primary/60"
           />
-          <div className="flex items-center justify-between">
+          {lastClassified && (
+            <div className="rounded-md border border-border/60 bg-secondary/30 p-3 text-xs text-muted-foreground">
+              AI 已识别你上一轮回答里的：
+              <ClassifiedStrip c={lastClassified} inline />
+            </div>
+          )}
+          <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
             <span className="text-xs text-muted-foreground">
-              请区分「事实 / 情绪 / 判断 / 推测」，AI 会引导你澄清。
+              AI 会区分「事实 / 情绪 / 判断 / 推测」，只把可观察行为当证据。
             </span>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               {canFinish && (
                 <button
                   onClick={() => setDone(true)}
@@ -453,13 +499,13 @@ function Scanning({ onDone }: { onDone: () => void }) {
 
 function ReportView({ report, onRestart }: { report: Report; onRestart: () => void }) {
   return (
-    <section className="mx-auto max-w-5xl px-6 py-14">
-      <div className="mb-6 flex items-center justify-between">
+    <section className="mx-auto max-w-5xl px-4 py-10 sm:px-6 sm:py-14">
+      <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
         <div>
           <div className="text-xs uppercase tracking-[0.3em] text-muted-foreground">
             AI JOB X-RAY REPORT
           </div>
-          <h2 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">
+          <h2 className="mt-2 text-xl font-semibold tracking-tight sm:text-3xl">
             你的 AI 职场 X 光报告
           </h2>
         </div>
@@ -533,6 +579,30 @@ function ReportView({ report, onRestart }: { report: Report; onRestart: () => vo
         <p className="mt-3 text-xs text-muted-foreground">
           以上信号引用自你自己在问诊中提供的描述。
         </p>
+      </Section>
+
+      {/* 事实 / 推断 / 假设 三分区 */}
+      <Section title="事实 · AI 推断 · 待验证假设">
+        <div className="grid gap-4 lg:grid-cols-3">
+          <FactCard
+            title="已知事实"
+            hint="你提供的可观察行为"
+            tone="fact"
+            items={report.knownFacts}
+          />
+          <FactCard
+            title="AI 推断"
+            hint="基于事实的可能性分析，非事实"
+            tone="inference"
+            items={report.inferences}
+          />
+          <FactCard
+            title="待验证假设"
+            hint="你的判断/推测，尚需证据"
+            tone="assumption"
+            items={report.openAssumptions}
+          />
+        </div>
       </Section>
 
       {/* 偶然 vs 趋势 */}
@@ -681,6 +751,101 @@ function ActionCard({ title, items }: { title: string; items: string[] }) {
           </li>
         ))}
       </ol>
+    </div>
+  );
+}
+
+function FactCard({
+  title,
+  hint,
+  tone,
+  items,
+}: {
+  title: string;
+  hint: string;
+  tone: "fact" | "inference" | "assumption";
+  items: string[];
+}) {
+  const border =
+    tone === "fact"
+      ? "border-primary/40"
+      : tone === "inference"
+        ? "border-orange-500/40"
+        : "border-yellow-500/40";
+  const dot =
+    tone === "fact"
+      ? "bg-primary"
+      : tone === "inference"
+        ? "bg-orange-400"
+        : "bg-yellow-400";
+  return (
+    <div className={`rounded-xl border bg-card/50 p-5 ${border}`}>
+      <div className="mb-1 flex items-center gap-2 text-sm font-medium">
+        <span className={`h-1.5 w-1.5 rounded-full ${dot}`} />
+        {title}
+      </div>
+      <div className="mb-3 text-[11px] text-muted-foreground">{hint}</div>
+      <ul className="space-y-2 text-sm leading-7">
+        {items.map((s, i) => (
+          <li key={i} className="text-foreground/90">
+            · {s}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/* -------------------- shared helpers -------------------- */
+
+function tagLabel(tag: NonNullable<QAItem["targetDimension"]>): string {
+  if (tag === "clarify") return "澄清";
+  if (tag === "reverse") return "反向验证";
+  if (tag === "trend") return "时间趋势";
+  return DIMENSION_LABEL[tag];
+}
+
+function ClassifiedStrip({
+  c,
+  inline = false,
+}: {
+  c: Classified;
+  inline?: boolean;
+}) {
+  const items = (
+    [
+      { kind: "fact", count: c.facts.length },
+      { kind: "emotion", count: c.emotions.length },
+      { kind: "judgment", count: c.judgments.length },
+      { kind: "inference", count: c.inferences.length },
+    ] as { kind: keyof typeof STATEMENT_LABEL; count: number }[]
+  ).filter((x) => x.count > 0);
+  if (items.length === 0) return null;
+  const styleFor = (k: string) =>
+    k === "fact"
+      ? "border-primary/40 text-foreground/90"
+      : k === "emotion"
+        ? "border-border text-muted-foreground"
+        : k === "judgment"
+          ? "border-yellow-500/40 text-yellow-200/90"
+          : "border-orange-500/40 text-orange-200/90";
+  return (
+    <div
+      className={`flex flex-wrap gap-1.5 ${inline ? "mt-2" : "mt-1"} text-[11px]`}
+    >
+      {items.map((it) => (
+        <span
+          key={it.kind}
+          className={`rounded border bg-card/40 px-1.5 py-0.5 ${styleFor(it.kind)}`}
+        >
+          {STATEMENT_LABEL[it.kind]} × {it.count}
+        </span>
+      ))}
+      {c.reverseEvidence.length > 0 && (
+        <span className="rounded border border-emerald-500/40 bg-card/40 px-1.5 py-0.5 text-emerald-200/90">
+          反向证据 × {c.reverseEvidence.length}
+        </span>
+      )}
     </div>
   );
 }
