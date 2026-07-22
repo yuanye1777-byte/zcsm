@@ -499,13 +499,13 @@ function Scanning({ onDone }: { onDone: () => void }) {
 
 function ReportView({ report, onRestart }: { report: Report; onRestart: () => void }) {
   return (
-    <section className="mx-auto max-w-5xl px-6 py-14">
-      <div className="mb-6 flex items-center justify-between">
+    <section className="mx-auto max-w-5xl px-4 py-10 sm:px-6 sm:py-14">
+      <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
         <div>
           <div className="text-xs uppercase tracking-[0.3em] text-muted-foreground">
             AI JOB X-RAY REPORT
           </div>
-          <h2 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">
+          <h2 className="mt-2 text-xl font-semibold tracking-tight sm:text-3xl">
             你的 AI 职场 X 光报告
           </h2>
         </div>
@@ -579,6 +579,30 @@ function ReportView({ report, onRestart }: { report: Report; onRestart: () => vo
         <p className="mt-3 text-xs text-muted-foreground">
           以上信号引用自你自己在问诊中提供的描述。
         </p>
+      </Section>
+
+      {/* 事实 / 推断 / 假设 三分区 */}
+      <Section title="事实 · AI 推断 · 待验证假设">
+        <div className="grid gap-4 lg:grid-cols-3">
+          <FactCard
+            title="已知事实"
+            hint="你提供的可观察行为"
+            tone="fact"
+            items={report.knownFacts}
+          />
+          <FactCard
+            title="AI 推断"
+            hint="基于事实的可能性分析，非事实"
+            tone="inference"
+            items={report.inferences}
+          />
+          <FactCard
+            title="待验证假设"
+            hint="你的判断/推测，尚需证据"
+            tone="assumption"
+            items={report.openAssumptions}
+          />
+        </div>
       </Section>
 
       {/* 偶然 vs 趋势 */}
