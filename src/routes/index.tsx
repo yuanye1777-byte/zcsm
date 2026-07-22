@@ -796,28 +796,6 @@ function FactCard({
   );
 }
 
-function ActionCardImpl_unused() { /* placeholder to keep diff simple */ }
-function _keep(): void { void ActionCardImpl_unused; }
-
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-function _actionCardTypeCheck(_: typeof ActionCard) {}
-
-function ActionCardOriginal({ title, items }: { title: string; items: string[] }) {
-  return (
-    <div className="rounded-xl border border-border bg-card/50 p-5">
-      <div className="mb-3 text-sm font-medium">{title}</div>
-      <ol className="space-y-2 text-sm leading-7">
-        {items.map((s, i) => (
-          <li key={i} className="flex gap-2">
-            <span className="text-primary">{i + 1}.</span>
-            <span>{s}</span>
-          </li>
-        ))}
-      </ol>
-    </div>
-  );
-}
-
 /* -------------------- shared helpers -------------------- */
 
 function tagLabel(tag: NonNullable<QAItem["targetDimension"]>): string {
