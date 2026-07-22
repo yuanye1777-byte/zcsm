@@ -305,12 +305,19 @@ function Interview({
   );
 
   return (
-    <section className="mx-auto max-w-3xl px-6 py-14">
+    <section className="mx-auto max-w-3xl px-4 py-10 sm:px-6 sm:py-14">
       <div className="mb-8 flex items-center justify-between text-xs text-muted-foreground">
         <button onClick={onBack} className="hover:text-foreground">
           ← 返回
         </button>
-        <span>AI 动态问诊 · 第 {history.length + (done ? 0 : 1)} 轮</span>
+        <span>
+          AI 动态问诊 · 第 {history.length + (done ? 0 : 1)} 轮
+          {currentTag && !done && (
+            <span className="ml-2 rounded border border-border/70 bg-secondary/60 px-1.5 py-0.5 text-[10px] text-foreground/80">
+              {tagLabel(currentTag)}
+            </span>
+          )}
+        </span>
       </div>
 
       <div className="mb-6 h-[3px] w-full overflow-hidden rounded-full bg-secondary">
@@ -323,9 +330,14 @@ function Interview({
       {/* 历史 */}
       <div className="mb-8 space-y-6">
         {history.map((h, i) => (
-          <div key={i} className="space-y-2">
-            <div className="text-xs uppercase tracking-widest text-muted-foreground">
-              Q{i + 1} · AI
+          <div key={i} className="space-y-2 animate-fade-in">
+            <div className="flex items-center gap-2 text-xs uppercase tracking-widest text-muted-foreground">
+              <span>Q{i + 1} · AI</span>
+              {h.targetDimension && (
+                <span className="rounded border border-border/70 bg-secondary/60 px-1.5 py-0.5 text-[10px] normal-case tracking-normal text-foreground/70">
+                  {tagLabel(h.targetDimension)}
+                </span>
+              )}
             </div>
             <div className="rounded-lg border border-border/60 bg-card/40 p-4 text-sm leading-7">
               {h.question}
@@ -333,6 +345,7 @@ function Interview({
             <div className="rounded-lg border border-border/40 bg-secondary/40 p-4 text-sm leading-7 text-foreground/90">
               {h.answer}
             </div>
+            {h.classified && <ClassifiedStrip c={h.classified} />}
           </div>
         ))}
       </div>
@@ -363,11 +376,17 @@ function Interview({
             placeholder="尽量描述具体的行为和事实，而不是感受。Ctrl / ⌘ + Enter 提交。"
             className="min-h-[120px] w-full resize-none rounded-lg border border-border bg-card/60 p-4 text-[15px] leading-7 outline-none focus:border-primary/60"
           />
-          <div className="flex items-center justify-between">
+          {lastClassified && (
+            <div className="rounded-md border border-border/60 bg-secondary/30 p-3 text-xs text-muted-foreground">
+              AI 已识别你上一轮回答里的：
+              <ClassifiedStrip c={lastClassified} inline />
+            </div>
+          )}
+          <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
             <span className="text-xs text-muted-foreground">
-              请区分「事实 / 情绪 / 判断 / 推测」，AI 会引导你澄清。
+              AI 会区分「事实 / 情绪 / 判断 / 推测」，只把可观察行为当证据。
             </span>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               {canFinish && (
                 <button
                   onClick={() => setDone(true)}
