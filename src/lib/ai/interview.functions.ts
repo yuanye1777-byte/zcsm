@@ -1,0 +1,294 @@
+// AI 访谈服务端函数 - 使用 Lovable AI Gateway 动态生成问题、分类回答、装配报告
+
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+
+import { generateReport as localReport } from "./report";
+import { chooseNextQuestion as localNextQuestion, classifyAnswer as localClassify } from "./interview";
+import {
+  CLASSIFIER_SYSTEM_PROMPT,
+  formatHistoryForPrompt,
+  INTERVIEWER_SYSTEM_PROMPT,
+  REPORT_SYSTEM_PROMPT,
+} from "./prompts";
+import type { Classified, Dimension, QAItem, Report } from "./types";
+
+const DIMS = ["power", "resource", "info", "relation", "replace"] as const;
+
+// ------- 输入验证 -------
+const ClassifiedSchema = z.object({
+  facts: z.array(z.string()).default([]),
+  emotions: z.array(z.string()).default([]),
+  judgments: z.array(z.string()).default([]),
+  inferences: z.array(z.string()).default([]),
+  dimensions: z.array(z.enum(DIMS)).default([]),
+  reverseEvidence: z.array(z.string()).default([]),
+});
+
+const QAItemSchema = z.object({
+  question: z.string(),
+  answer: z.string(),
+  classified: ClassifiedSchema.optional(),
+  targetDimension: z.string().optional(),
+});
+
+// ------- 服务端函数 -------
+
+export const classifyAnswerFn = createServerFn({ method: "POST" })
+  .inputValidator((input: unknown) =>
+    z.object({
+      text: z.string().min(1),
+      question: z.string().optional(),
+    }).parse(input),
+  )
+  .handler(async ({ data }): Promise<Classified> => {
+    try {
+      const { generateText, NoObjectGeneratedError, Output } = await import("ai");
+      const { createLovableAiGatewayProvider, requireLovableApiKey } = await import(
+        "./gateway.server"
+      );
+      const gateway = createLovableAiGatewayProvider(requireLovableApiKey());
+      const model = gateway("google/gemini-3.6-flash");
+
+      const prompt = `${data.question ? `AI 上一个问题：${data.question}\n` : ""}用户回答：${data.text}`;
+
+      try {
+        const { output } = await generateText({
+          model,
+          system: CLASSIFIER_SYSTEM_PROMPT,
+          prompt,
+          output: Output.object({ schema: ClassifiedSchema }),
+        });
+        return normalizeClassified(output);
+      } catch (error) {
+        if (NoObjectGeneratedError.isInstance(error)) {
+          const parsed = tryParseJson(error.text ?? "");
+          if (parsed) return normalizeClassified(ClassifiedSchema.parse(parsed));
+        }
+        throw error;
+      }
+    } catch (error) {
+      console.warn("classifyAnswerFn fallback to local:", (error as Error).message);
+      return localClassify(data.text);
+    }
+  });
+
+export const nextTurnFn = createServerFn({ method: "POST" })
+  .inputValidator((input: unknown) =>
+    z.object({
+      initial: z.string().min(1),
+      history: z.array(QAItemSchema).default([]),
+    }).parse(input),
+  )
+  .handler(async ({ data }) => {
+    try {
+      const { generateText, NoObjectGeneratedError, Output } = await import("ai");
+      const { createLovableAiGatewayProvider, requireLovableApiKey } = await import(
+        "./gateway.server"
+      );
+      const gateway = createLovableAiGatewayProvider(requireLovableApiKey());
+      const model = gateway("google/gemini-3.6-flash");
+
+      const schema = z.object({
+        status: z.enum(["interviewing", "ready_for_report"]),
+        nextQuestion: z.string().nullable(),
+        targetDimension: z.enum([...DIMS, "clarify", "reverse", "trend", "general"]).nullable(),
+        reason: z.string().nullable(),
+        confidence: z.number().nullable(),
+      });
+
+      const prompt = `${formatHistoryForPrompt(data.initial, data.history as QAItem[])}
+
+请根据上面的完整历史，输出下一步动作。
+- 如果需要继续访谈：status = "interviewing"，nextQuestion 是你根据当前信息缺口动态生成的下一个问题，targetDimension 说明这个问题主要在补哪个维度或类型的信息，confidence 是你当前对能否形成有效判断的信心（0~1）。
+- 如果信息已经足够：status = "ready_for_report"，nextQuestion 设为 null。
+- reason 简短说明你为什么现在选这个问题（内部字段，不会展示给用户）。`;
+
+      let parsed: z.infer<typeof schema> | null = null;
+      try {
+        const { output } = await generateText({
+          model,
+          system: INTERVIEWER_SYSTEM_PROMPT,
+          prompt,
+          output: Output.object({ schema }),
+        });
+        parsed = output;
+      } catch (error) {
+        if (NoObjectGeneratedError.isInstance(error)) {
+          const raw = tryParseJson(error.text ?? "");
+          if (raw) parsed = schema.parse(raw);
+        }
+        if (!parsed) throw error;
+      }
+
+      // 防重复：如果 AI 又出了一个已经问过的问题，退回到本地补维度逻辑
+      if (
+        parsed.status === "interviewing" &&
+        parsed.nextQuestion &&
+        data.history.some((h) => h.question.trim() === parsed!.nextQuestion!.trim())
+      ) {
+        const local = localNextQuestion(data.initial, data.history as QAItem[]);
+        return {
+          done: local.done,
+          question: local.question ?? null,
+          targetDimension: (local.targetDimension ?? null) as string | null,
+          reason: "duplicate_from_ai_fallback_local",
+          confidence: 0.4,
+        };
+      }
+
+      return {
+        done: parsed.status === "ready_for_report",
+        question: parsed.nextQuestion,
+        targetDimension: parsed.targetDimension,
+        reason: parsed.reason,
+        confidence: parsed.confidence,
+      };
+    } catch (error) {
+      console.warn("nextTurnFn fallback to local:", (error as Error).message);
+      const local = localNextQuestion(data.initial, data.history as QAItem[]);
+      return {
+        done: local.done,
+        question: local.question ?? null,
+        targetDimension: (local.targetDimension ?? null) as string | null,
+        reason: local.reason ?? "local_fallback",
+        confidence: 0.5,
+      };
+    }
+  });
+
+export const generateReportFn = createServerFn({ method: "POST" })
+  .inputValidator((input: unknown) =>
+    z.object({
+      initial: z.string().min(1),
+      history: z.array(QAItemSchema).default([]),
+    }).parse(input),
+  )
+  .handler(async ({ data }): Promise<Report> => {
+    try {
+      const { generateText } = await import("ai");
+      const { createLovableAiGatewayProvider, requireLovableApiKey } = await import(
+        "./gateway.server"
+      );
+      const gateway = createLovableAiGatewayProvider(requireLovableApiKey());
+      const model = gateway("google/gemini-3.6-flash");
+
+      const prompt = `${formatHistoryForPrompt(data.initial, data.history as QAItem[])}
+
+请基于以上完整访谈生成 JSON 格式的「AI 职场 X 光报告」，字段必须严格如下：
+{
+  "headline": string,
+  "totalScore": number 0-100,
+  "totalLevel": string,
+  "dimensions": [ { "key": "power"|"resource"|"info"|"relation"|"replace",
+                    "score": number, "level": string, "explain": string,
+                    "supportingFacts": string[], "reverseFacts": string[] }, x5 ],
+  "topSignals": string[3],
+  "trend": { "verdict": string, "frequency": string, "duration": string,
+             "continuous": string, "coreResource": string, "successor": string },
+  "explanations": string[3],
+  "knownFacts": string[],
+  "inferences": string[],
+  "openAssumptions": string[],
+  "misjudgment": string,
+  "reversalSpace": "高"|"中"|"低",
+  "observeSignals": string[3],
+  "dontDo": string[3],
+  "shouldDo": string[3],
+  "actions": { "in72h": string[3], "in7d": string[3], "in30d": string[3] }
+}
+只输出 JSON，不要 markdown 代码块。`;
+
+      const { text } = await generateText({
+        model,
+        system: REPORT_SYSTEM_PROMPT,
+        prompt,
+      });
+
+      const parsed = tryParseJson(text);
+      if (parsed && looksLikeReport(parsed)) {
+        return sanitizeReport(parsed);
+      }
+      throw new Error("AI 报告 JSON 解析失败");
+    } catch (error) {
+      console.warn("generateReportFn fallback to local:", (error as Error).message);
+      return localReport(data.initial, data.history as QAItem[]);
+    }
+  });
+
+// ------- helpers -------
+
+function tryParseJson(text: string): unknown | null {
+  if (!text) return null;
+  const trimmed = text.trim().replace(/^```json\s*/i, "").replace(/```\s*$/i, "");
+  try {
+    return JSON.parse(trimmed);
+  } catch {
+    const match = trimmed.match(/\{[\s\S]*\}/);
+    if (match) {
+      try {
+        return JSON.parse(match[0]);
+      } catch {
+        return null;
+      }
+    }
+    return null;
+  }
+}
+
+function normalizeClassified(c: z.infer<typeof ClassifiedSchema>): Classified {
+  return {
+    facts: c.facts.slice(0, 8),
+    emotions: c.emotions.slice(0, 6),
+    judgments: c.judgments.slice(0, 6),
+    inferences: c.inferences.slice(0, 6),
+    dimensions: Array.from(new Set(c.dimensions)) as Dimension[],
+    reverseEvidence: c.reverseEvidence.slice(0, 6),
+  };
+}
+
+function looksLikeReport(x: unknown): x is Record<string, unknown> {
+  if (!x || typeof x !== "object") return false;
+  const o = x as Record<string, unknown>;
+  return (
+    typeof o.headline === "string" &&
+    typeof o.totalScore === "number" &&
+    Array.isArray(o.dimensions) &&
+    Array.isArray(o.topSignals)
+  );
+}
+
+function sanitizeReport(raw: Record<string, unknown>): Report {
+  const r = raw as unknown as Report;
+  // 确保维度按固定顺序，缺失补齐
+  const byKey = new Map(r.dimensions?.map((d) => [d.key, d]) ?? []);
+  const dims = DIMS.map(
+    (k) =>
+      byKey.get(k) ?? {
+        key: k,
+        score: 20,
+        level: "正常状态",
+        explain: `${k} 维度信息不足`,
+        supportingFacts: [],
+        reverseFacts: [],
+      },
+  );
+  return {
+    ...r,
+    totalScore: Math.max(0, Math.min(100, Math.round(r.totalScore))),
+    dimensions: dims,
+    topSignals: (r.topSignals ?? []).slice(0, 3),
+    explanations: (r.explanations ?? []).slice(0, 3),
+    knownFacts: r.knownFacts ?? [],
+    inferences: r.inferences ?? [],
+    openAssumptions: r.openAssumptions ?? [],
+    observeSignals: (r.observeSignals ?? []).slice(0, 3),
+    dontDo: (r.dontDo ?? []).slice(0, 3),
+    shouldDo: (r.shouldDo ?? []).slice(0, 3),
+    actions: {
+      in72h: (r.actions?.in72h ?? []).slice(0, 3),
+      in7d: (r.actions?.in7d ?? []).slice(0, 3),
+      in30d: (r.actions?.in30d ?? []).slice(0, 3),
+    },
+  };
+}

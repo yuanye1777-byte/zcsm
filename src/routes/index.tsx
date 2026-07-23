@@ -184,7 +184,7 @@ function Home({
           />
           <div className="mt-2 flex items-center justify-between border-t border-border/60 pt-3">
             <span className="text-xs text-muted-foreground">
-              你的输入不会离开你的浏览器（v1 使用本地模拟 AI）
+              由 Lovable AI 服务端动态问诊，密钥不会暴露到浏览器
             </span>
             <button
               onClick={onStart}

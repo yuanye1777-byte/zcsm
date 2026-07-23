@@ -1,28 +1,46 @@
-// AI 服务门面 - 组合 classifier / interview / analysis / report
-// 未来接入真实模型时，只需替换 export 的 aiService 实例即可。
+// AI 服务门面 - 现在完全走 Lovable AI Gateway 服务端函数
+// 本地 heuristics 只作为服务端调用失败时的兜底（在 *.functions.ts 内部）
 
-import { classifyText } from "./classifier";
-import { canFinishEarly, chooseNextQuestion } from "./interview";
-import { generateReport } from "./report";
-import type { AIService, Classified, NextQuestion, QAItem, Report } from "./types";
+import {
+  classifyAnswerFn,
+  generateReportFn,
+  nextTurnFn,
+} from "./interview.functions";
+import { canFinishEarly, chooseNextQuestion, classifyAnswer } from "./interview";
+import type {
+  AIService,
+  Classified,
+  Dimension,
+  NextQuestion,
+  QAItem,
+  Report,
+} from "./types";
 
-export const mockAiService: AIService = {
+export const aiService: AIService = {
   async classify(text: string): Promise<Classified> {
-    return classifyText(text);
+    return classifyAnswerFn({ data: { text } });
   },
   async nextQuestion(initial: string, history: QAItem[]): Promise<NextQuestion> {
-    return chooseNextQuestion(initial, history);
+    const res = await nextTurnFn({ data: { initial, history } });
+    if (res.done) {
+      return { done: true, reason: res.reason ?? undefined };
+    }
+    return {
+      done: false,
+      question: res.question ?? undefined,
+      targetDimension: (res.targetDimension ?? undefined) as
+        | Dimension
+        | "clarify"
+        | "reverse"
+        | "trend"
+        | undefined,
+      reason: res.reason ?? undefined,
+    };
   },
   async generateReport(initial: string, history: QAItem[]): Promise<Report> {
-    return generateReport(initial, history);
+    return generateReportFn({ data: { initial, history } });
   },
 };
 
-export const aiService: AIService = mockAiService;
-
-// 未来接入真实模型示例：
-//   import { createRemoteAiService } from "./providers/deepseek";
-//   export const aiService = createRemoteAiService({ apiKey: process.env.DEEPSEEK_KEY! });
-
-export { canFinishEarly, chooseNextQuestion };
+export { canFinishEarly, chooseNextQuestion, classifyAnswer };
 export * from "./types";
