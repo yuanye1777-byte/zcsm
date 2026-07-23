@@ -1,7 +1,6 @@
 // AI 访谈服务端函数 - 使用 Lovable AI Gateway 动态生成问题、分类回答、装配报告
 
 import { createServerFn } from "@tanstack/react-start";
-import { generateText, NoObjectGeneratedError, Output } from "ai";
 import { z } from "zod";
 
 import { generateReport as localReport } from "./report";
@@ -44,6 +43,7 @@ export const classifyAnswerFn = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }): Promise<Classified> => {
     try {
+      const { generateText, NoObjectGeneratedError, Output } = await import("ai");
       const { createLovableAiGatewayProvider, requireLovableApiKey } = await import(
         "./gateway.server"
       );
@@ -82,6 +82,7 @@ export const nextTurnFn = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => {
     try {
+      const { generateText, NoObjectGeneratedError, Output } = await import("ai");
       const { createLovableAiGatewayProvider, requireLovableApiKey } = await import(
         "./gateway.server"
       );
@@ -165,6 +166,7 @@ export const generateReportFn = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }): Promise<Report> => {
     try {
+      const { generateText } = await import("ai");
       const { createLovableAiGatewayProvider, requireLovableApiKey } = await import(
         "./gateway.server"
       );
