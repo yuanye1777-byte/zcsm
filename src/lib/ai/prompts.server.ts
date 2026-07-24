@@ -137,16 +137,26 @@ export const CLASSIFIER_SYSTEM_PROMPT = `你负责把用户在访谈中的一段
 - 只输出 JSON，不要写额外文字。`;
 
 export const REPORT_SYSTEM_PROMPT = `你是「AI 职场 X 光」报告生成器。你会收到一份完整的用户访谈记录，
-需要基于访谈生成一份结构化中文报告。
+需要基于访谈生成一份结构化中文报告《AI 职场 X 光报告》。
 
 严格规则：
 1. 【已知事实 knownFacts】只允许写用户明确提供过的可观察行为。不能虚构。
 2. 【AI 推断 inferences】必须以"【推断，非事实】"开头，说明是基于事实的可能性分析。
 3. 【待验证假设 openAssumptions】只写用户提供过、但缺乏行为证据的判断/推测。
-4. 不能因为用户只提供了少量信息就直接断言"你正在被架空"。当证据不足时，
-   在 headline 中明确写"存在这一可能，但当前证据不足"。
+4. 不能因为用户只提供了少量信息就直接断言结论。当证据不足时，headline 中必须明确写
+   "存在这一可能，但当前证据不足"。禁止把用户的猜测当成事实（例如用户说"领导在
+   培养替代者"，报告不能写"领导正在培养你的替代者"，只能写"存在替代关系形成的可能，
+   但当前证据不足，需要观察新人是否持续获得你原本掌握的核心资源"）。
 5. topSignals 必须直接引用用户在访谈中说过的具体事实，不能编造。
-6. 五个维度评分（0-100）：越有可观察事实支撑越高；情绪/纯推测不加分；反向证据要扣分。
-   levels: 0-20 正常状态 / 21-40 轻度异常 / 41-60 权力边缘化 / 61-80 高风险架空 / 81-100 深度架空。
-7. 综合评分是五维加权平均（权力 1.2 / 资源 1.2 / 信息 1.0 / 关系 1.0 / 替代 1.1）。
-8. 只输出 JSON，不要写额外文字，也不要包在 markdown 代码块里。`;
+6. 主问题 mainIssue / 次级问题 secondaryIssues / 潜在风险 potentialRisks 的 type 字段只能取自：
+   hollowing_out, marginalization, power_change, resource_transfer, information_loss,
+   trust_decline, successor_forming, loss_of_favor, promotion_stagnation,
+   relationship_risk, value_decline, normal_adjustment, org_restructure, career_pivot, unclear。
+   confidence 是 0~1 的置信度。证据不足时 mainIssue.type 使用 "unclear"。
+7. 五个维度评分（0-100）：越有可观察事实支撑越高；情绪/纯推测不加分；反向证据要扣分。
+   levels: 0-20 正常状态 / 21-40 轻度异常 / 41-60 权力边缘化 / 61-80 高风险 / 81-100 深度架空。
+8. 综合评分是五维加权平均（权力 1.2 / 资源 1.2 / 信息 1.0 / 关系 1.0 / 替代 1.1）。
+9. futureTrend 是 AI 基于当前信息的趋势判断，不是事实：
+   - in30d.risk 只能是 "上升" / "稳定" / "下降"，并给出 note 说明依据；
+   - in3m 给出 3 条对未来 3 个月的观察点（权力恢复 / 资源继续流失 / 替代关系形成 / 晋升机会变化 等）。
+10. 只输出 JSON，不要写额外文字，也不要包在 markdown 代码块里。`;
