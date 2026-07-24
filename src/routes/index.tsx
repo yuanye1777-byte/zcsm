@@ -106,7 +106,7 @@ function TopBar() {
             AI 职场 X 光
           </span>
         </div>
-        <span className="text-xs text-muted-foreground">v1 · 被架空检测器</span>
+        <span className="text-xs text-muted-foreground">v1 · 职场局势诊断 · 被架空检测</span>
       </div>
     </header>
   );
@@ -522,6 +522,19 @@ function ReportView({ report, onRestart }: { report: Report; onRestart: () => vo
         <div className="rounded-xl border border-border bg-card/60 p-6">
           <div className="text-xs text-muted-foreground">一句话结论</div>
           <p className="mt-3 text-lg leading-8 text-foreground">{report.headline}</p>
+          {(report.mainIssue || (report.secondaryIssues && report.secondaryIssues.length > 0) || (report.potentialRisks && report.potentialRisks.length > 0)) && (
+            <div className="mt-5 space-y-2 border-t border-border/60 pt-4 text-xs">
+              {report.mainIssue && (
+                <IssueRow k="主问题" tone="primary" issue={report.mainIssue} />
+              )}
+              {report.secondaryIssues && report.secondaryIssues.length > 0 && (
+                <IssueRow k="次级问题" tone="warn" issues={report.secondaryIssues} />
+              )}
+              {report.potentialRisks && report.potentialRisks.length > 0 && (
+                <IssueRow k="潜在风险" tone="mute" issues={report.potentialRisks} />
+              )}
+            </div>
+          )}
         </div>
         <div className="rounded-xl border border-border bg-card/60 p-6">
           <div className="text-xs text-muted-foreground">综合风险评分</div>
@@ -661,6 +674,36 @@ function ReportView({ report, onRestart }: { report: Report; onRestart: () => vo
         </ul>
       </Section>
 
+      {report.futureTrend && (
+        <Section title="未来趋势判断（AI 推测，非事实）">
+          <div className="grid gap-4 lg:grid-cols-[1fr,1.4fr]">
+            <div className="rounded-xl border border-border bg-card/50 p-5">
+              <div className="text-xs text-muted-foreground">未来 30 天风险</div>
+              <div className="mt-2 flex items-baseline gap-3">
+                <span className="text-4xl font-semibold">{report.futureTrend.in30d.risk}</span>
+              </div>
+              <p className="mt-3 text-xs leading-6 text-muted-foreground">
+                {report.futureTrend.in30d.note}
+              </p>
+            </div>
+            <div className="rounded-xl border border-border bg-card/50 p-5">
+              <div className="mb-3 text-xs text-muted-foreground">未来 3 个月观察点</div>
+              <ul className="space-y-2 text-sm leading-7">
+                {report.futureTrend.in3m.map((s, i) => (
+                  <li key={i} className="flex gap-2">
+                    <span className="text-primary">·</span>
+                    <span>{s}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+          <p className="mt-3 text-xs text-muted-foreground">
+            以上是 AI 基于当前访谈信息的趋势推测，不是事实。
+          </p>
+        </Section>
+      )}
+
       {/* Do / Don't */}
       <div className="mt-10 grid gap-4 lg:grid-cols-2">
         <div className="rounded-xl border border-destructive/40 bg-card/50 p-5">
@@ -735,6 +778,43 @@ function TrendRow({ k, v }: { k: string; v: string }) {
     <div className="flex items-start justify-between gap-4 border-b border-border/50 pb-2 last:border-b-0">
       <span className="text-muted-foreground">{k}</span>
       <span className="text-right text-foreground/90">{v}</span>
+    </div>
+  );
+}
+
+function IssueRow({
+  k,
+  tone,
+  issue,
+  issues,
+}: {
+  k: string;
+  tone: "primary" | "warn" | "mute";
+  issue?: { type: string; label: string; confidence: number };
+  issues?: Array<{ type: string; label: string; confidence: number }>;
+}) {
+  const list = issues ?? (issue ? [issue] : []);
+  if (list.length === 0) return null;
+  const border =
+    tone === "primary"
+      ? "border-primary/50 text-foreground"
+      : tone === "warn"
+        ? "border-yellow-500/40 text-yellow-100/90"
+        : "border-border text-muted-foreground";
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <span className="text-muted-foreground">{k}</span>
+      {list.map((it, i) => (
+        <span
+          key={`${it.type}-${i}`}
+          className={`inline-flex items-center gap-1 rounded border bg-card/40 px-2 py-0.5 ${border}`}
+        >
+          {it.label}
+          <span className="text-[10px] text-muted-foreground">
+            {Math.round((it.confidence ?? 0) * 100)}%
+          </span>
+        </span>
+      ))}
     </div>
   );
 }
