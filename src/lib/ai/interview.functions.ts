@@ -1,4 +1,4 @@
-// AI 访谈服务端函数 - 使用 Lovable AI Gateway 动态生成问题、分类回答、装配报告
+// AI 访谈服务端函数 - 使用 Cloudflare Workers AI REST API 动态生成问题、分类回答、装配报告
 
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
@@ -58,12 +58,18 @@ export const classifyAnswerFn = createServerFn({ method: "POST" })
   .handler(async ({ data }): Promise<Classified> => {
     try {
       const { generateText, NoObjectGeneratedError, Output } = await import("ai");
-      const { createLovableAiGatewayProvider, requireLovableApiKey } = await import(
-        "./gateway.server"
-      );
+      const {
+        createCloudflareAiGatewayProvider,
+        requireCloudflareAccountId,
+        requireCloudflareApiToken,
+        requireCloudflareAiModel,
+      } = await import("./cloudflare.gateway.server");
       const { CLASSIFIER_SYSTEM_PROMPT } = await import("./prompts.server");
-      const gateway = createLovableAiGatewayProvider(requireLovableApiKey());
-      const model = gateway("google/gemini-3.6-flash");
+      const gateway = createCloudflareAiGatewayProvider(
+        requireCloudflareAccountId(),
+        requireCloudflareApiToken(),
+      );
+      const model = gateway(requireCloudflareAiModel());
 
       const prompt = `${data.question ? `AI 上一个问题：${data.question}\n` : ""}用户回答：${data.text}`;
 
@@ -98,14 +104,20 @@ export const nextTurnFn = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     try {
       const { generateText, NoObjectGeneratedError, Output } = await import("ai");
-      const { createLovableAiGatewayProvider, requireLovableApiKey } = await import(
-        "./gateway.server"
-      );
+      const {
+        createCloudflareAiGatewayProvider,
+        requireCloudflareAccountId,
+        requireCloudflareApiToken,
+        requireCloudflareAiModel,
+      } = await import("./cloudflare.gateway.server");
       const { INTERVIEWER_SYSTEM_PROMPT, formatHistoryForPrompt } = await import(
         "./prompts.server"
       );
-      const gateway = createLovableAiGatewayProvider(requireLovableApiKey());
-      const model = gateway("google/gemini-3.6-flash");
+      const gateway = createCloudflareAiGatewayProvider(
+        requireCloudflareAccountId(),
+        requireCloudflareApiToken(),
+      );
+      const model = gateway(requireCloudflareAiModel());
 
       const schema = z.object({
         status: z.enum(["interviewing", "ready_for_report"]),
@@ -202,14 +214,20 @@ export const generateReportFn = createServerFn({ method: "POST" })
   .handler(async ({ data }): Promise<Report> => {
     try {
       const { generateText } = await import("ai");
-      const { createLovableAiGatewayProvider, requireLovableApiKey } = await import(
-        "./gateway.server"
-      );
+      const {
+        createCloudflareAiGatewayProvider,
+        requireCloudflareAccountId,
+        requireCloudflareApiToken,
+        requireCloudflareAiModel,
+      } = await import("./cloudflare.gateway.server");
       const { REPORT_SYSTEM_PROMPT, formatHistoryForPrompt } = await import(
         "./prompts.server"
       );
-      const gateway = createLovableAiGatewayProvider(requireLovableApiKey());
-      const model = gateway("google/gemini-3.6-flash");
+      const gateway = createCloudflareAiGatewayProvider(
+        requireCloudflareAccountId(),
+        requireCloudflareApiToken(),
+      );
+      const model = gateway(requireCloudflareAiModel());
 
       const prompt = `${formatHistoryForPrompt(data.initial, data.history as QAItem[])}
 

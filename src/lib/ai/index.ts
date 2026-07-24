@@ -1,4 +1,4 @@
-// AI 服务门面 - 现在完全走 Lovable AI Gateway 服务端函数
+// AI 服务门面 - 现在完全走 Cloudflare Workers AI 服务端函数
 // 本地 heuristics 只作为服务端调用失败时的兜底（在 *.functions.ts 内部）
 
 import {
