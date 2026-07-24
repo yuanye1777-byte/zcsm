@@ -23,7 +23,7 @@ export const aiService: AIService = {
   async nextQuestion(initial: string, history: QAItem[]): Promise<NextQuestion> {
     const res = await nextTurnFn({ data: { initial, history } });
     if (res.done) {
-      return { done: true, reason: res.reason ?? undefined };
+      return { done: true };
     }
     return {
       done: false,
@@ -34,7 +34,6 @@ export const aiService: AIService = {
         | "reverse"
         | "trend"
         | undefined,
-      reason: res.reason ?? undefined,
     };
   },
   async generateReport(initial: string, history: QAItem[]): Promise<Report> {

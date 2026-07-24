@@ -5,15 +5,29 @@ import { z } from "zod";
 
 import { generateReport as localReport } from "./report";
 import { chooseNextQuestion as localNextQuestion, classifyAnswer as localClassify } from "./interview";
-import {
-  CLASSIFIER_SYSTEM_PROMPT,
-  formatHistoryForPrompt,
-  INTERVIEWER_SYSTEM_PROMPT,
-  REPORT_SYSTEM_PROMPT,
-} from "./prompts";
 import type { Classified, Dimension, QAItem, Report } from "./types";
 
+// NOTE: 系统提示词位于 ./prompts.server；在 handler 内动态 import，避免打进前端 bundle。
+
 const DIMS = ["power", "resource", "info", "relation", "replace"] as const;
+
+const ISSUE_ENUM = [
+  "hollowing_out",
+  "marginalization",
+  "power_change",
+  "resource_transfer",
+  "information_loss",
+  "trust_decline",
+  "successor_forming",
+  "loss_of_favor",
+  "promotion_stagnation",
+  "relationship_risk",
+  "value_decline",
+  "normal_adjustment",
+  "org_restructure",
+  "career_pivot",
+  "unclear",
+] as const;
 
 // ------- 输入验证 -------
 const ClassifiedSchema = z.object({
@@ -47,6 +61,7 @@ export const classifyAnswerFn = createServerFn({ method: "POST" })
       const { createLovableAiGatewayProvider, requireLovableApiKey } = await import(
         "./gateway.server"
       );
+      const { CLASSIFIER_SYSTEM_PROMPT } = await import("./prompts.server");
       const gateway = createLovableAiGatewayProvider(requireLovableApiKey());
       const model = gateway("google/gemini-3.6-flash");
 
@@ -86,6 +101,9 @@ export const nextTurnFn = createServerFn({ method: "POST" })
       const { createLovableAiGatewayProvider, requireLovableApiKey } = await import(
         "./gateway.server"
       );
+      const { INTERVIEWER_SYSTEM_PROMPT, formatHistoryForPrompt } = await import(
+        "./prompts.server"
+      );
       const gateway = createLovableAiGatewayProvider(requireLovableApiKey());
       const model = gateway("google/gemini-3.6-flash");
 
@@ -95,13 +113,27 @@ export const nextTurnFn = createServerFn({ method: "POST" })
         targetDimension: z.enum([...DIMS, "clarify", "reverse", "trend", "general"]).nullable(),
         reason: z.string().nullable(),
         confidence: z.number().nullable(),
+        informationSufficiency: z.number().nullable().optional(),
+        detectedIssues: z
+          .array(
+            z.object({
+              type: z.enum(ISSUE_ENUM),
+              confidence: z.number(),
+            }),
+          )
+          .optional()
+          .default([]),
       });
 
       const prompt = `${formatHistoryForPrompt(data.initial, data.history as QAItem[])}
 
 请根据上面的完整历史，输出下一步动作。
-- 如果需要继续访谈：status = "interviewing"，nextQuestion 是你根据当前信息缺口动态生成的下一个问题，targetDimension 说明这个问题主要在补哪个维度或类型的信息，confidence 是你当前对能否形成有效判断的信心（0~1）。
+- 如果需要继续访谈：status = "interviewing"，nextQuestion 是你根据当前信息缺口动态生成的下一个问题，
+  targetDimension 说明这个问题主要在补哪个维度或类型的信息，confidence 是你当前对最终判断的信心（0~1）。
 - 如果信息已经足够：status = "ready_for_report"，nextQuestion 设为 null。
+- detectedIssues 是你当前识别的候选问题类型（可多个），每一项 type 只能取自：
+  ${ISSUE_ENUM.join(", ")}，confidence 为 0~1。
+- informationSufficiency 是当前信息完整度 0~1（内部字段，不会展示给用户）。
 - reason 简短说明你为什么现在选这个问题（内部字段，不会展示给用户）。`;
 
       let parsed: z.infer<typeof schema> | null = null;
@@ -132,17 +164,22 @@ export const nextTurnFn = createServerFn({ method: "POST" })
           done: local.done,
           question: local.question ?? null,
           targetDimension: (local.targetDimension ?? null) as string | null,
-          reason: "duplicate_from_ai_fallback_local",
-          confidence: 0.4,
         };
       }
 
+      // 只向前端返回展示所需字段；detectedIssues / informationSufficiency / reason / confidence 只保留在服务端日志。
+      if (process.env.NODE_ENV !== "production") {
+        console.log("[interview] server-side context", {
+          detectedIssues: parsed.detectedIssues,
+          informationSufficiency: parsed.informationSufficiency,
+          confidence: parsed.confidence,
+          reason: parsed.reason,
+        });
+      }
       return {
         done: parsed.status === "ready_for_report",
         question: parsed.nextQuestion,
         targetDimension: parsed.targetDimension,
-        reason: parsed.reason,
-        confidence: parsed.confidence,
       };
     } catch (error) {
       console.warn("nextTurnFn fallback to local:", (error as Error).message);
@@ -151,8 +188,6 @@ export const nextTurnFn = createServerFn({ method: "POST" })
         done: local.done,
         question: local.question ?? null,
         targetDimension: (local.targetDimension ?? null) as string | null,
-        reason: local.reason ?? "local_fallback",
-        confidence: 0.5,
       };
     }
   });
@@ -170,6 +205,9 @@ export const generateReportFn = createServerFn({ method: "POST" })
       const { createLovableAiGatewayProvider, requireLovableApiKey } = await import(
         "./gateway.server"
       );
+      const { REPORT_SYSTEM_PROMPT, formatHistoryForPrompt } = await import(
+        "./prompts.server"
+      );
       const gateway = createLovableAiGatewayProvider(requireLovableApiKey());
       const model = gateway("google/gemini-3.6-flash");
 
@@ -178,6 +216,9 @@ export const generateReportFn = createServerFn({ method: "POST" })
 请基于以上完整访谈生成 JSON 格式的「AI 职场 X 光报告」，字段必须严格如下：
 {
   "headline": string,
+  "mainIssue": { "type": string, "label": string, "confidence": number },
+  "secondaryIssues": [ { "type": string, "label": string, "confidence": number } ],
+  "potentialRisks": [ { "type": string, "label": string, "confidence": number } ],
   "totalScore": number 0-100,
   "totalLevel": string,
   "dimensions": [ { "key": "power"|"resource"|"info"|"relation"|"replace",
@@ -186,6 +227,10 @@ export const generateReportFn = createServerFn({ method: "POST" })
   "topSignals": string[3],
   "trend": { "verdict": string, "frequency": string, "duration": string,
              "continuous": string, "coreResource": string, "successor": string },
+  "futureTrend": {
+     "in30d": { "risk": "上升"|"稳定"|"下降", "note": string },
+     "in3m": string[3]
+  },
   "explanations": string[3],
   "knownFacts": string[],
   "inferences": string[],
@@ -197,6 +242,8 @@ export const generateReportFn = createServerFn({ method: "POST" })
   "shouldDo": string[3],
   "actions": { "in72h": string[3], "in7d": string[3], "in30d": string[3] }
 }
+mainIssue.type / secondaryIssues[].type / potentialRisks[].type 只能取自：
+${ISSUE_ENUM.join(", ")}。label 用简体中文写完整名称。
 只输出 JSON，不要 markdown 代码块。`;
 
       const { text } = await generateText({
@@ -290,5 +337,14 @@ function sanitizeReport(raw: Record<string, unknown>): Report {
       in7d: (r.actions?.in7d ?? []).slice(0, 3),
       in30d: (r.actions?.in30d ?? []).slice(0, 3),
     },
+    mainIssue: r.mainIssue,
+    secondaryIssues: (r.secondaryIssues ?? []).slice(0, 4),
+    potentialRisks: (r.potentialRisks ?? []).slice(0, 4),
+    futureTrend: r.futureTrend
+      ? {
+          in30d: r.futureTrend.in30d,
+          in3m: (r.futureTrend.in3m ?? []).slice(0, 3),
+        }
+      : undefined,
   };
 }
