@@ -337,5 +337,14 @@ function sanitizeReport(raw: Record<string, unknown>): Report {
       in7d: (r.actions?.in7d ?? []).slice(0, 3),
       in30d: (r.actions?.in30d ?? []).slice(0, 3),
     },
+    mainIssue: r.mainIssue,
+    secondaryIssues: (r.secondaryIssues ?? []).slice(0, 4),
+    potentialRisks: (r.potentialRisks ?? []).slice(0, 4),
+    futureTrend: r.futureTrend
+      ? {
+          in30d: r.futureTrend.in30d,
+          in3m: (r.futureTrend.in3m ?? []).slice(0, 3),
+        }
+      : undefined,
   };
 }
