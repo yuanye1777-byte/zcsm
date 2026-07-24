@@ -47,8 +47,34 @@ export interface DimensionScore {
   reverseFacts: string[];      // 反向证据
 }
 
+export type IssueType =
+  | "hollowing_out"
+  | "marginalization"
+  | "power_change"
+  | "resource_transfer"
+  | "information_loss"
+  | "trust_decline"
+  | "successor_forming"
+  | "loss_of_favor"
+  | "promotion_stagnation"
+  | "relationship_risk"
+  | "value_decline"
+  | "normal_adjustment"
+  | "org_restructure"
+  | "career_pivot"
+  | "unclear";
+
+export interface DetectedIssue {
+  type: IssueType;
+  label: string;
+  confidence: number;
+}
+
 export interface Report {
   headline: string;                 // 一句话结论
+  mainIssue?: DetectedIssue;        // AI 自动识别的主问题（v1 常见：被架空）
+  secondaryIssues?: DetectedIssue[];// 次级问题
+  potentialRisks?: DetectedIssue[]; // 潜在风险
   totalScore: number;               // 综合风险 0-100
   totalLevel: string;               // 风险等级文字
   dimensions: DimensionScore[];     // 五维扫描
@@ -60,6 +86,10 @@ export interface Report {
     continuous: string;
     coreResource: string;
     successor: string;
+  };
+  futureTrend?: {
+    in30d: { risk: "上升" | "稳定" | "下降"; note: string };
+    in3m: string[];
   };
   explanations: string[];           // 最可能的 3 种解释（可能性，非事实）
   knownFacts: string[];             // 已知事实（引用用户话）
