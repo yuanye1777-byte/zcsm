@@ -92,11 +92,11 @@ function createCloudflareAiModel({
 
 function buildCloudflareRequestBody(options: LanguageModelV4CallOptions) {
   const body: Record<string, unknown> = {
-    prompt: convertPrompt(options.prompt),
+    messages: convertPrompt(options.prompt),
   };
 
   if (typeof options.maxOutputTokens === "number") {
-    body.max_output_tokens = options.maxOutputTokens;
+    body.max_tokens = options.maxOutputTokens;
   }
   if (typeof options.temperature === "number") {
     body.temperature = options.temperature;
@@ -113,15 +113,23 @@ function buildCloudflareRequestBody(options: LanguageModelV4CallOptions) {
   if (typeof options.frequencyPenalty === "number") {
     body.frequency_penalty = options.frequencyPenalty;
   }
+  const responseFormat = options.responseFormat as
+    | { type?: string; schema?: unknown }
+    | undefined;
+  if (responseFormat?.type === "json") {
+    body.response_format = responseFormat.schema
+      ? { type: "json_schema", json_schema: responseFormat.schema }
+      : { type: "json_object" };
+  }
 
   return body;
 }
 
 function convertPrompt(prompt: LanguageModelV4Prompt) {
-  return prompt
-    .map((message) => ({ role: message.role, content: flattenMessageContent(message) }))
-    .map((message) => `${message.role}: ${message.content}`)
-    .join("\n\n");
+  return prompt.map((message) => ({
+    role: message.role === "tool" ? "user" : message.role,
+    content: flattenMessageContent(message),
+  }));
 }
 
 function flattenMessageContent(message: LanguageModelV4Message) {
@@ -141,10 +149,35 @@ function flattenMessageContent(message: LanguageModelV4Message) {
     .trim();
 }
 
+function extractResponseText(parsed: any): string {
+  if (parsed == null) return "";
+  if (typeof parsed === "string") return parsed.trim();
+
+  // Cloudflare Workers AI REST shape: { result: { response: "..." }, success: true }
+  const result = parsed.result ?? parsed;
+
+  if (typeof result === "string") return result.trim();
+  if (typeof result?.response === "string") return result.response.trim();
+  if (Array.isArray(result?.response)) {
+    return result.response
+      .map((item: any) => (typeof item === "string" ? item : (item?.text ?? "")))
+      .join("")
+      .trim();
+  }
+
+  const choice = getFirstChoice(result);
+  return extractChoiceText(choice);
+}
+
+function getFinishReason(parsed: any): unknown {
+  const result = parsed?.result ?? parsed;
+  return getFirstChoice(result)?.finish_reason ?? result?.finish_reason;
+}
+
 function extractChoiceText(choice: any): string {
   if (!choice) return "";
   if (typeof choice === "string") return choice.trim();
-  if (choice == null) return "";
+  if (typeof choice.response === "string") return choice.response.trim();
   if (typeof choice.text === "string") return choice.text.trim();
   if (typeof choice.output === "string") return choice.output.trim();
   if (Array.isArray(choice.output)) {
@@ -164,7 +197,7 @@ function extractChoiceText(choice: any): string {
         .trim();
     }
   }
-  return JSON.stringify(choice);
+  return "";
 }
 
 function getFirstChoice(parsed: any) {
