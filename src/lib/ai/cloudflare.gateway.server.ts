@@ -69,13 +69,12 @@ function createCloudflareAiModel({
         throw new Error(`Cloudflare AI request failed: ${errorMessage}`);
       }
 
-      const choice = getFirstChoice(parsed);
-      const contentText = extractChoiceText(choice);
+      const contentText = extractResponseText(parsed);
 
       return {
         content: contentText ? [{ type: "text", text: contentText }] : [],
-        finishReason: mapFinishReason(choice?.finish_reason),
-        usage: normalizeUsage(parsed?.usage),
+        finishReason: mapFinishReason(getFinishReason(parsed)),
+        usage: normalizeUsage(parsed?.result?.usage ?? parsed?.usage),
         providerMetadata: {},
         request: { body },
         response: {
