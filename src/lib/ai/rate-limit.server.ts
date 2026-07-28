@@ -2,6 +2,8 @@
 // 目的：防止有人绕过 UI 直接批量调用 AI 服务端函数，刷爆付费 AI 额度。
 // 超限时调用方应回退到本地启发式引擎（不产生任何外部 API 费用）。
 
+import { getRequestHeader } from "@tanstack/react-start/server";
+
 type Bucket = { count: number; resetAt: number };
 
 const WINDOW_MS = 60_000; // 1 分钟窗口
@@ -35,11 +37,6 @@ function sweep(map: Map<string, Bucket>) {
 /** 从请求头中推断调用方标识（IP），无法识别时归入共享桶。 */
 export function getClientKey(): string {
   try {
-    // 动态引用，避免在非请求上下文中报错
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const { getRequestHeader } = require("@tanstack/react-start/server") as {
-      getRequestHeader: (name: string) => string | undefined;
-    };
     const ip =
       getRequestHeader("cf-connecting-ip") ||
       getRequestHeader("x-real-ip") ||
