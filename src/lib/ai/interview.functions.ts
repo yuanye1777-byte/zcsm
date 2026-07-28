@@ -79,12 +79,13 @@ async function allowAiCall(label: string): Promise<boolean> {
 export const classifyAnswerFn = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) =>
     z.object({
-      text: z.string().min(1),
-      question: z.string().optional(),
+      text: z.string().min(1).max(MAX_TEXT),
+      question: z.string().max(MAX_TEXT).optional(),
     }).parse(input),
   )
   .handler(async ({ data }): Promise<Classified> => {
     try {
+      if (!(await allowAiCall("classifyAnswerFn"))) return localClassify(data.text);
       const { generateText, NoObjectGeneratedError, Output } = await import("ai");
       const {
         createCloudflareAiGatewayProvider,
@@ -123,14 +124,17 @@ export const classifyAnswerFn = createServerFn({ method: "POST" })
   });
 
 export const nextTurnFn = createServerFn({ method: "POST" })
-  .inputValidator((input: unknown) =>
-    z.object({
-      initial: z.string().min(1),
-      history: z.array(QAItemSchema).default([]),
-    }).parse(input),
-  )
+  .inputValidator((input: unknown) => InterviewInputSchema.parse(input))
   .handler(async ({ data }) => {
     try {
+      if (!(await allowAiCall("nextTurnFn"))) {
+        const local = localNextQuestion(data.initial, data.history as QAItem[]);
+        return {
+          done: local.done,
+          question: local.question ?? null,
+          targetDimension: (local.targetDimension ?? null) as string | null,
+        };
+      }
       const { generateText, NoObjectGeneratedError, Output } = await import("ai");
       const {
         createCloudflareAiGatewayProvider,
@@ -233,14 +237,12 @@ export const nextTurnFn = createServerFn({ method: "POST" })
   });
 
 export const generateReportFn = createServerFn({ method: "POST" })
-  .inputValidator((input: unknown) =>
-    z.object({
-      initial: z.string().min(1),
-      history: z.array(QAItemSchema).default([]),
-    }).parse(input),
-  )
+  .inputValidator((input: unknown) => InterviewInputSchema.parse(input))
   .handler(async ({ data }): Promise<Report> => {
     try {
+      if (!(await allowAiCall("generateReportFn"))) {
+        return localReport(data.initial, data.history as QAItem[]);
+      }
       const { generateText } = await import("ai");
       const {
         createCloudflareAiGatewayProvider,
