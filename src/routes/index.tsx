@@ -9,6 +9,16 @@ import {
   type QAItem,
   type Report,
 } from "@/lib/ai";
+import {
+  cleanCopy,
+  cleanList,
+  FRIENDLY_DIMENSION_LABEL,
+  JUDGEMENT_NOTE,
+  POSSIBILITY_NOTE,
+  REPORT_DISCLAIMER,
+  reversalHint,
+  toPossibilities,
+} from "@/lib/report-presenter";
 
 export const Route = createFileRoute("/")({
   head: () => ({
