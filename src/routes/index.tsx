@@ -9,6 +9,16 @@ import {
   type QAItem,
   type Report,
 } from "@/lib/ai";
+import {
+  cleanCopy,
+  cleanList,
+  FRIENDLY_DIMENSION_LABEL,
+  JUDGEMENT_NOTE,
+  POSSIBILITY_NOTE,
+  REPORT_DISCLAIMER,
+  reversalHint,
+  toPossibilities,
+} from "@/lib/report-presenter";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -498,6 +508,10 @@ function Scanning({ onDone }: { onDone: () => void }) {
 /* -------------------- Report -------------------- */
 
 function ReportView({ report, onRestart }: { report: Report; onRestart: () => void }) {
+  const possibilities = toPossibilities(report.explanations);
+  const knownFacts = cleanList(report.knownFacts);
+  const judgements = cleanList(report.inferences);
+  const assumptions = cleanList(report.openAssumptions);
   return (
     <section className="mx-auto max-w-5xl px-4 py-10 sm:px-6 sm:py-14">
       <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
@@ -517,35 +531,31 @@ function ReportView({ report, onRestart }: { report: Report; onRestart: () => vo
         </button>
       </div>
 
-      {/* 一句话结论 + 总分 */}
+      {/* 1. 当前状态 */}
+      <h3 className="mb-4 text-sm font-medium tracking-wider text-muted-foreground">
+        你的当前职场状态
+      </h3>
       <div className="grid gap-4 lg:grid-cols-[1.4fr,1fr]">
         <div className="rounded-xl border border-border bg-card/60 p-6">
           <div className="text-xs text-muted-foreground">一句话结论</div>
-          <p className="mt-3 text-lg leading-8 text-foreground">{report.headline}</p>
-          {(report.mainIssue || (report.secondaryIssues && report.secondaryIssues.length > 0) || (report.potentialRisks && report.potentialRisks.length > 0)) && (
-            <div className="mt-5 space-y-2 border-t border-border/60 pt-4 text-xs">
-              {report.mainIssue && (
-                <IssueRow k="主问题" tone="primary" issue={report.mainIssue} />
-              )}
-              {report.secondaryIssues && report.secondaryIssues.length > 0 && (
-                <IssueRow k="次级问题" tone="warn" issues={report.secondaryIssues} />
-              )}
-              {report.potentialRisks && report.potentialRisks.length > 0 && (
-                <IssueRow k="潜在风险" tone="mute" issues={report.potentialRisks} />
-              )}
+          <p className="mt-3 text-lg leading-8 text-foreground">
+            {cleanCopy(report.headline)}
+          </p>
+          {report.mainIssue && (
+            <div className="mt-5 border-t border-border/60 pt-4 text-xs">
+              <IssueRow k="当前主要情况" tone="primary" issue={report.mainIssue} />
             </div>
           )}
         </div>
         <div className="rounded-xl border border-border bg-card/60 p-6">
-          <div className="text-xs text-muted-foreground">综合风险评分</div>
+          <div className="text-xs text-muted-foreground">当前风险等级</div>
+          <div className="mt-1 text-lg font-medium">{report.totalLevel}</div>
+          <div className="mt-4 text-xs text-muted-foreground">综合风险评分</div>
           <div className="mt-2 flex items-baseline gap-3">
             <span className="text-5xl font-semibold tabular-nums">
               {report.totalScore}
             </span>
             <span className="text-sm text-muted-foreground">/ 100</span>
-            <span className="ml-auto rounded-md border border-border bg-secondary/60 px-2 py-1 text-xs">
-              {report.totalLevel}
-            </span>
           </div>
           <Bar value={report.totalScore} className="mt-4" />
           <div className="mt-2 grid grid-cols-5 gap-1 text-[10px] text-muted-foreground">
@@ -558,31 +568,10 @@ function ReportView({ report, onRestart }: { report: Report; onRestart: () => vo
         </div>
       </div>
 
-      {/* 五维扫描 */}
-      <h3 className="mt-10 mb-4 text-sm font-medium tracking-wider text-muted-foreground">
-        五维扫描
-      </h3>
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-        {report.dimensions.map((d) => (
-          <div key={d.key} className="rounded-xl border border-border bg-card/60 p-5">
-            <div className="flex items-center justify-between">
-              <span className="text-sm font-medium">{DIMENSION_LABEL[d.key]}</span>
-              <span className="text-xs text-muted-foreground">{d.level}</span>
-            </div>
-            <div className="mt-3 flex items-baseline gap-1">
-              <span className="text-3xl font-semibold tabular-nums">{d.score}</span>
-              <span className="text-xs text-muted-foreground">/100</span>
-            </div>
-            <Bar value={d.score} className="mt-3" />
-            <p className="mt-3 text-xs leading-6 text-muted-foreground">{d.explain}</p>
-          </div>
-        ))}
-      </div>
-
-      {/* Top 3 信号 */}
-      <Section title="你目前最值得警惕的 3 个信号">
-        <ol className="space-y-3">
-          {report.topSignals.map((s, i) => (
+      {/* 2. 最值得关注的 3 个信号 */}
+      <Section title="目前最值得关注的 3 个信号">
+        <ol className="grid gap-3 sm:grid-cols-3">
+          {cleanList(report.topSignals).map((s, i) => (
             <li key={i} className="rounded-lg border border-border/70 bg-secondary/30 p-4 text-sm leading-7">
               <span className="mr-2 text-primary">#{i + 1}</span>
               {s}
@@ -590,30 +579,52 @@ function ReportView({ report, onRestart }: { report: Report; onRestart: () => vo
           ))}
         </ol>
         <p className="mt-3 text-xs text-muted-foreground">
-          以上信号引用自你自己在问诊中提供的描述。
+          以上信号来自你在问诊中提供的描述。
         </p>
       </Section>
 
-      {/* 事实 / 推断 / 假设 三分区 */}
-      <Section title="事实 · AI 推断 · 待验证假设">
-        <div className="grid gap-4 lg:grid-cols-3">
+      {/* 3. 五维扫描 */}
+      <h3 className="mt-10 mb-4 text-sm font-medium tracking-wider text-muted-foreground">
+        五维扫描
+      </h3>
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+        {report.dimensions.map((d) => (
+          <div key={d.key} className="rounded-xl border border-border bg-card/60 p-5">
+            <div className="flex items-center justify-between">
+              <span className="text-sm font-medium">
+                {FRIENDLY_DIMENSION_LABEL[d.key]}
+              </span>
+              <span className="text-xs text-muted-foreground">{d.level}</span>
+            </div>
+            <div className="mt-3 flex items-baseline gap-1">
+              <span className="text-3xl font-semibold tabular-nums">{d.score}</span>
+              <span className="text-xs text-muted-foreground">/100</span>
+            </div>
+            <Bar value={d.score} className="mt-3" />
+            <p className="mt-3 text-xs leading-6 text-muted-foreground">
+              {cleanCopy(d.explain)}
+            </p>
+          </div>
+        ))}
+      </div>
+
+      {/* 4. 事实与判断 */}
+      <Section title="事实与判断">
+        <p className="mb-4 text-xs leading-6 text-muted-foreground">
+          {JUDGEMENT_NOTE}
+        </p>
+        <div className="grid gap-4 lg:grid-cols-2">
           <FactCard
-            title="已知事实"
-            hint="你提供的可观察行为"
+            title="已确认的情况"
+            hint="你明确描述过的事实"
             tone="fact"
-            items={report.knownFacts}
+            items={knownFacts}
           />
           <FactCard
-            title="AI 推断"
-            hint="基于事实的可能性分析，非事实"
+            title="目前的判断"
+            hint="基于以上事实的分析"
             tone="inference"
-            items={report.inferences}
-          />
-          <FactCard
-            title="待验证假设"
-            hint="你的判断/推测，尚需证据"
-            tone="assumption"
-            items={report.openAssumptions}
+            items={[...judgements, ...assumptions]}
           />
         </div>
       </Section>
@@ -632,41 +643,46 @@ function ReportView({ report, onRestart }: { report: Report; onRestart: () => vo
         </div>
       </Section>
 
-      {/* 最可能的 3 种解释 */}
-      <Section title="最可能的 3 种解释">
-        <ul className="space-y-3">
-          {report.explanations.map((e, i) => (
+      {/* 5. 目前可能存在的 3 种情况 */}
+      <Section title="目前可能存在的 3 种情况">
+        <p className="mb-4 text-xs leading-6 text-muted-foreground">
+          {POSSIBILITY_NOTE}
+        </p>
+        <ul className="grid gap-3 sm:grid-cols-3">
+          {possibilities.map((p, i) => (
             <li key={i} className="rounded-lg border border-border/70 bg-card/40 p-4 text-sm leading-7">
-              {e}
+              <div className="font-medium">{p.title}</div>
+              {p.detail && (
+                <p className="mt-1 text-muted-foreground">{p.detail}</p>
+              )}
             </li>
           ))}
         </ul>
-        <p className="mt-3 text-xs text-muted-foreground">
-          注意：这是可能性分析，不是事实。AI 无法直接判断领导的真实想法。
-        </p>
       </Section>
 
-      {/* 误判 */}
-      <Section title="你最容易误判的地方">
+      {/* 6. 误判 */}
+      <Section title="这件事，现在还不能下结论">
         <div className="rounded-lg border border-border/70 bg-secondary/40 p-4 text-sm leading-7">
-          {report.misjudgment}
+          {cleanCopy(report.misjudgment)}
         </div>
       </Section>
 
-      {/* 翻盘空间 */}
-      <Section title="当前翻盘空间">
-        <div className="flex items-center gap-4">
-          <span className="text-4xl font-semibold">{report.reversalSpace}</span>
-          <span className="text-sm text-muted-foreground">
-            越早识别、越早行动，翻盘空间越大。
+      {/* 7. 可调整空间 */}
+      <Section title="当前可调整空间">
+        <div className="flex items-start gap-4 rounded-lg border border-border/70 bg-card/40 p-4">
+          <span className="text-4xl font-semibold leading-none">
+            {report.reversalSpace}
+          </span>
+          <span className="text-sm leading-7 text-muted-foreground">
+            {reversalHint(report.reversalSpace)}
           </span>
         </div>
       </Section>
 
-      {/* 未来 30 天观察 */}
-      <Section title="未来 30 天最应该观察的 3 个信号">
+      {/* 8. 未来 30 天观察 */}
+      <Section title="未来 30 天，重点观察这 3 个信号">
         <ul className="grid gap-3 sm:grid-cols-3">
-          {report.observeSignals.map((s, i) => (
+          {cleanList(report.observeSignals).map((s, i) => (
             <li key={i} className="rounded-lg border border-border/70 bg-card/50 p-4 text-sm leading-7">
               {s}
             </li>
@@ -675,7 +691,7 @@ function ReportView({ report, onRestart }: { report: Report; onRestart: () => vo
       </Section>
 
       {report.futureTrend && (
-        <Section title="未来趋势判断（AI 推测，非事实）">
+        <Section title="未来趋势判断">
           <div className="grid gap-4 lg:grid-cols-[1fr,1.4fr]">
             <div className="rounded-xl border border-border bg-card/50 p-5">
               <div className="text-xs text-muted-foreground">未来 30 天风险</div>
@@ -683,13 +699,13 @@ function ReportView({ report, onRestart }: { report: Report; onRestart: () => vo
                 <span className="text-4xl font-semibold">{report.futureTrend.in30d.risk}</span>
               </div>
               <p className="mt-3 text-xs leading-6 text-muted-foreground">
-                {report.futureTrend.in30d.note}
+                {cleanCopy(report.futureTrend.in30d.note)}
               </p>
             </div>
             <div className="rounded-xl border border-border bg-card/50 p-5">
               <div className="mb-3 text-xs text-muted-foreground">未来 3 个月观察点</div>
               <ul className="space-y-2 text-sm leading-7">
-                {report.futureTrend.in3m.map((s, i) => (
+                {cleanList(report.futureTrend.in3m).map((s, i) => (
                   <li key={i} className="flex gap-2">
                     <span className="text-primary">·</span>
                     <span>{s}</span>
@@ -698,9 +714,6 @@ function ReportView({ report, onRestart }: { report: Report; onRestart: () => vo
               </ul>
             </div>
           </div>
-          <p className="mt-3 text-xs text-muted-foreground">
-            以上是 AI 基于当前访谈信息的趋势推测，不是事实。
-          </p>
         </Section>
       )}
 
@@ -708,10 +721,10 @@ function ReportView({ report, onRestart }: { report: Report; onRestart: () => vo
       <div className="mt-10 grid gap-4 lg:grid-cols-2">
         <div className="rounded-xl border border-destructive/40 bg-card/50 p-5">
           <div className="mb-3 text-sm font-medium text-destructive">
-            现在不要做的 3 件事
+            现在最容易做错的 3 件事
           </div>
           <ul className="space-y-2 text-sm leading-7">
-            {report.dontDo.map((s, i) => (
+            {cleanList(report.dontDo).map((s, i) => (
               <li key={i}>× {s}</li>
             ))}
           </ul>
@@ -721,24 +734,24 @@ function ReportView({ report, onRestart }: { report: Report; onRestart: () => vo
             现在应该做的 3 件事
           </div>
           <ul className="space-y-2 text-sm leading-7">
-            {report.shouldDo.map((s, i) => (
+            {cleanList(report.shouldDo).map((s, i) => (
               <li key={i}>✓ {s}</li>
             ))}
           </ul>
         </div>
       </div>
 
-      {/* 时间轴行动 */}
-      <Section title="行动清单">
+      {/* 9. 接下来怎么做 */}
+      <Section title="接下来怎么做">
         <div className="grid gap-4 lg:grid-cols-3">
-          <ActionCard title="72 小时行动" items={report.actions.in72h} />
-          <ActionCard title="7 天行动" items={report.actions.in7d} />
-          <ActionCard title="30 天行动" items={report.actions.in30d} />
+          <ActionCard title="72 小时 · 短期动作" items={cleanList(report.actions.in72h)} />
+          <ActionCard title="7 天 · 近期动作" items={cleanList(report.actions.in7d)} />
+          <ActionCard title="30 天 · 中期动作" items={cleanList(report.actions.in30d)} />
         </div>
       </Section>
 
       <div className="mt-12 rounded-lg border border-border/60 bg-card/30 p-5 text-xs leading-6 text-muted-foreground">
-        分析原则：不根据情绪判断局势 · 不根据单一事件下结论 · 不直接猜测领导内心 · 不把用户的推测当作事实。AI 会区分：偶然事件 / 正常工作调整 / 组织结构变化 / 信任下降 / 权力削弱 / 资源转移 / 替代关系形成 / 深度架空。
+        {REPORT_DISCLAIMER}
       </div>
     </section>
   );
