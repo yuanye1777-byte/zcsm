@@ -30,33 +30,62 @@ const ISSUE_ENUM = [
 ] as const;
 
 // ------- 输入验证 -------
+// 明确的体量上限：防止超长文本 / 超长历史被拼进 prompt，造成异常昂贵的 AI 调用。
+const MAX_TEXT = 2000; // 单个用户输入字段最大字符数
+const MAX_SHORT_TEXT = 500; // 分类片段等短字段
+const MAX_LIST = 12; // 分类结果数组最大长度
+const MAX_HISTORY = 20; // 访谈历史最大轮数
+
+const snippet = () => z.string().max(MAX_SHORT_TEXT);
+
 const ClassifiedSchema = z.object({
-  facts: z.array(z.string()).default([]),
-  emotions: z.array(z.string()).default([]),
-  judgments: z.array(z.string()).default([]),
-  inferences: z.array(z.string()).default([]),
-  dimensions: z.array(z.enum(DIMS)).default([]),
-  reverseEvidence: z.array(z.string()).default([]),
+  facts: z.array(snippet()).max(MAX_LIST).default([]),
+  emotions: z.array(snippet()).max(MAX_LIST).default([]),
+  judgments: z.array(snippet()).max(MAX_LIST).default([]),
+  inferences: z.array(snippet()).max(MAX_LIST).default([]),
+  dimensions: z.array(z.enum(DIMS)).max(MAX_LIST).default([]),
+  reverseEvidence: z.array(snippet()).max(MAX_LIST).default([]),
 });
 
 const QAItemSchema = z.object({
-  question: z.string(),
-  answer: z.string(),
+  question: z.string().max(MAX_TEXT),
+  answer: z.string().max(MAX_TEXT),
   classified: ClassifiedSchema.optional(),
-  targetDimension: z.string().optional(),
+  targetDimension: z.string().max(64).optional(),
 });
+
+const InterviewInputSchema = z.object({
+  initial: z.string().min(1).max(MAX_TEXT),
+  history: z.array(QAItemSchema).max(MAX_HISTORY).default([]),
+});
+
+/**
+ * 消耗一次 AI 调用配额；超出限额时返回 false，调用方回退到本地启发式引擎，
+ * 不会向付费 AI 服务发起请求。
+ */
+async function allowAiCall(label: string): Promise<boolean> {
+  try {
+    const { consumeAiQuota, getClientKey } = await import("./rate-limit.server");
+    const allowed = consumeAiQuota(getClientKey());
+    if (!allowed) console.warn(`[ai] quota exceeded, using local engine for ${label}`);
+    return allowed;
+  } catch {
+    return true;
+  }
+}
 
 // ------- 服务端函数 -------
 
 export const classifyAnswerFn = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) =>
     z.object({
-      text: z.string().min(1),
-      question: z.string().optional(),
+      text: z.string().min(1).max(MAX_TEXT),
+      question: z.string().max(MAX_TEXT).optional(),
     }).parse(input),
   )
   .handler(async ({ data }): Promise<Classified> => {
     try {
+      if (!(await allowAiCall("classifyAnswerFn"))) return localClassify(data.text);
       const { generateText, NoObjectGeneratedError, Output } = await import("ai");
       const {
         createCloudflareAiGatewayProvider,
@@ -95,14 +124,17 @@ export const classifyAnswerFn = createServerFn({ method: "POST" })
   });
 
 export const nextTurnFn = createServerFn({ method: "POST" })
-  .inputValidator((input: unknown) =>
-    z.object({
-      initial: z.string().min(1),
-      history: z.array(QAItemSchema).default([]),
-    }).parse(input),
-  )
+  .inputValidator((input: unknown) => InterviewInputSchema.parse(input))
   .handler(async ({ data }) => {
     try {
+      if (!(await allowAiCall("nextTurnFn"))) {
+        const local = localNextQuestion(data.initial, data.history as QAItem[]);
+        return {
+          done: local.done,
+          question: local.question ?? null,
+          targetDimension: (local.targetDimension ?? null) as string | null,
+        };
+      }
       const { generateText, NoObjectGeneratedError, Output } = await import("ai");
       const {
         createCloudflareAiGatewayProvider,
@@ -205,14 +237,12 @@ export const nextTurnFn = createServerFn({ method: "POST" })
   });
 
 export const generateReportFn = createServerFn({ method: "POST" })
-  .inputValidator((input: unknown) =>
-    z.object({
-      initial: z.string().min(1),
-      history: z.array(QAItemSchema).default([]),
-    }).parse(input),
-  )
+  .inputValidator((input: unknown) => InterviewInputSchema.parse(input))
   .handler(async ({ data }): Promise<Report> => {
     try {
+      if (!(await allowAiCall("generateReportFn"))) {
+        return localReport(data.initial, data.history as QAItem[]);
+      }
       const { generateText } = await import("ai");
       const {
         createCloudflareAiGatewayProvider,
