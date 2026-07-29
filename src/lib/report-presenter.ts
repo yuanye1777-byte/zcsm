@@ -36,6 +36,8 @@ export function cleanCopy(text: string): string {
   let out = text ?? "";
   for (const m of INTERNAL_MARKERS) out = out.split(m).join("");
   return out
+    // 移除任何残留的内部分析标签，例如【推断】【AI 分析】（模型推断）（系统判断）
+    .replace(/[【\[(（]\s*(AI|人工智能|模型|系统)?\s*[^】\])）]{0,12}(推断|非事实|系统判断|模型判断)[^】\])）]{0,12}\s*[】\])）]/g, "")
     .replace(/^[\s：:，,。、·\-—]+/, "")
     .replace(/[，,、]\s*(?=。)/g, "")
     .replace(/\s{2,}/g, " ")
@@ -74,7 +76,7 @@ export const JUDGEMENT_NOTE =
   "以下判断基于你目前提供的信息，仅代表当前阶段的可能性分析，后续需要通过实际行为继续验证。";
 
 export const POSSIBILITY_NOTE =
-  "以上是基于现有信息的可能性分析，目前无法确认哪一种情况已经成为事实。";
+  "以上是基于目前信息的可能性分析，后续需要通过实际行为继续验证。";
 
 export function reversalHint(space: Report["reversalSpace"]): string {
   if (space === "高")
