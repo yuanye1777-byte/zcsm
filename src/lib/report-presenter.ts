@@ -13,6 +13,8 @@ export const FRIENDLY_DIMENSION_LABEL: Record<Dimension, string> = {
 // 需要在用户端隐藏的内部分析标注
 const INTERNAL_MARKERS = [
   "【推断，非事实】",
+  "被架空检测器",
+  "被架空检测",
   "（可能性，非事实）",
   "(可能性，非事实)",
   "（推断，非事实）",
@@ -70,7 +72,7 @@ export function toPossibilities(
 }
 
 export const REPORT_DISCLAIMER =
-  "本报告基于你提供的事实和可观察行为进行分析，不代表对他人主观意图的判断。";
+  "以上分析基于你当前提供的信息，仅用于帮助你识别可能存在的职场变化与风险信号，不代表事实结论，也无法判断他人的真实想法。建议结合后续实际行为持续验证。";
 
 export const JUDGEMENT_NOTE =
   "以下判断基于你目前提供的信息，仅代表当前阶段的可能性分析，后续需要通过实际行为继续验证。";
@@ -84,4 +86,135 @@ export function reversalHint(space: Report["reversalSpace"]): string {
   if (space === "中")
     return "仍有可调整的余地，但需要在近期主动争取关键项目与决策的参与机会。";
   return "可调整空间有限，建议在稳住现有资源的同时，同步准备其他选择。";
+}
+
+/* ---------------- 风险等级 / 结论（展示层，不改变任何评分数据） ---------------- */
+
+// 页面统一使用的五级名称
+const LEVEL_ALIAS: Record<string, string> = {
+  正常状态: "正常状态",
+  轻度异常: "轻度异常",
+  权力边缘化: "边缘化风险",
+  高风险架空: "高风险",
+  深度架空: "深度风险",
+};
+
+export function friendlyLevel(level: string): string {
+  return LEVEL_ALIAS[level] ?? cleanCopy(level);
+}
+
+function dimsAtRisk(report: Report, threshold = 45): Dimension[] {
+  return report.dimensions.filter((d) => d.score >= threshold).map((d) => d.key);
+}
+
+function factCount(report: Report): number {
+  return cleanList(report.knownFacts).length;
+}
+
+// 一句话结论：由多维信号与证据量共同决定，避免单一事件式的确定性结论
+export function headlineFor(report: Report): string {
+  const risky = dimsAtRisk(report).length;
+  const facts = factCount(report);
+  const score = report.totalScore;
+
+  if (facts < 2) {
+    return "目前信息不足，暂不支持形成明确结论，建议先按下方清单记录可观察到的具体事件。";
+  }
+  if (score <= 20 || risky === 0) {
+    return "目前的变化更接近正常的职责调整，暂未看到明确的组织位置下降信号。";
+  }
+  if (score <= 40 || risky === 1) {
+    return "出现零散异常信号，但尚未形成明确趋势，建议继续观察。";
+  }
+  if (score <= 60 || risky === 2) {
+    return "多个关键维度出现持续变化，需要重点观察这些变化是否继续扩大。";
+  }
+  if (score <= 80) {
+    return "核心职责与资源出现持续转移，存在较明显的组织位置下降或岗位替代风险。";
+  }
+  return "多个维度长期持续恶化，组织位置已明显下降，建议在稳住现有资源的同时同步准备其他选择。";
+}
+
+/* ---------------- 「还不能下结论」结构化 ---------------- */
+
+export function conclusionBlocks(report: Report): {
+  confirmed: string;
+  unconfirmed: string;
+  observe: string[];
+} {
+  const facts = cleanList(report.knownFacts);
+  const risky = report.dimensions
+    .filter((d) => d.score >= 45)
+    .sort((a, b) => b.score - a.score);
+
+  const confirmed =
+    facts.length > 0
+      ? `你已经明确描述过 ${facts.length} 项可观察到的变化，其中最集中的是${
+          risky.length > 0
+            ? risky.map((d) => FRIENDLY_DIMENSION_LABEL[d.key]).slice(0, 2).join("、")
+            : "日常职责安排"
+        }方面的变化。`
+      : "目前你提供的多为感受和判断，可观察到的具体事件还比较少。";
+
+  const unconfirmed =
+    risky.length >= 2
+      ? "这些变化是否已经导致你的组织位置实质下降，目前仍无法确认；也无法据此判断相关人员的真实想法。"
+      : "这些变化究竟是阶段性的职责调整，还是组织位置的变化，目前还无法确认。";
+
+  return { confirmed, unconfirmed, observe: dynamicObserveSignals(report) };
+}
+
+/* ---------------- 未来 30 天观察信号（按维度动态挑选） ---------------- */
+
+const OBSERVE_BY_DIM: Record<Dimension, string> = {
+  power: "观察本该由你拍板的事情，是否仍然由你做最终决定。",
+  resource: "观察原本由你负责协调的资源与项目，是否持续绕过你。",
+  info: "观察关键会议与关键信息，你是否仍稳定出现在名单中。",
+  relation: "观察重要事情发生时，上级是否仍然第一时间直接找你。",
+  replace: "观察是否有固定的某个人持续接手你原本负责的核心工作。",
+};
+
+export function dynamicObserveSignals(report: Report): string[] {
+  const ranked = [...report.dimensions].sort((a, b) => b.score - a.score);
+  const picked = ranked.slice(0, 3).map((d) => OBSERVE_BY_DIM[d.key]);
+  const backend = cleanList(report.observeSignals);
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const s of [...picked, ...backend]) {
+    if (!s || seen.has(s)) continue;
+    seen.add(s);
+    out.push(s);
+    if (out.length === 3) break;
+  }
+  return out;
+}
+
+/* ---------------- 可调整空间（结合五维现状） ---------------- */
+
+export function reversalAssessment(report: Report): { label: string; hint: string } {
+  const get = (k: Dimension) => report.dimensions.find((d) => d.key === k)?.score ?? 0;
+  const power = get("power");
+  const resource = get("resource");
+  const relation = get("relation");
+  const intact: string[] = [];
+  if (power < 45) intact.push("决策参与");
+  if (resource < 45) intact.push("核心资源");
+  if (relation < 45) intact.push("关键关系");
+
+  if (intact.length >= 2) {
+    return {
+      label: "较大",
+      hint: `你在${intact.slice(0, 2).join("和")}上仍有基础，短期内主动争取一个关键项目的参与，就有机会把局面拉回来。`,
+    };
+  }
+  if (intact.length === 1) {
+    return {
+      label: "中等",
+      hint: `目前主要还剩下${intact[0]}这一条通道，需要尽快围绕它重新建立可见度，同时稳住手上剩余的资源。`,
+    };
+  }
+  return {
+    label: "有限",
+    hint: "决策参与、核心资源与关键关系都已同时出现明显变化，建议在稳住现有工作的同时，同步准备其他选择。",
+  };
 }
