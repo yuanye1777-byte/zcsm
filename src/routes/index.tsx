@@ -12,11 +12,15 @@ import {
 import {
   cleanCopy,
   cleanList,
+  conclusionBlocks,
+  dynamicObserveSignals,
   FRIENDLY_DIMENSION_LABEL,
+  friendlyLevel,
+  headlineFor,
   JUDGEMENT_NOTE,
   POSSIBILITY_NOTE,
   REPORT_DISCLAIMER,
-  reversalHint,
+  reversalAssessment,
   toPossibilities,
 } from "@/lib/report-presenter";
 
@@ -27,9 +31,9 @@ export const Route = createFileRoute("/")({
       {
         name: "description",
         content:
-          "AI职场X光——通过权力、资源、信息、关系、替代风险五个维度，帮你判断自己是否正在被架空、边缘化或面临替代风险。",
+          "AI职场X光——通过决策参与、核心资源、信息透明度、关键关系、岗位替代信号五个维度，帮你识别职场局势的真实变化与趋势。",
       },
-      { property: "og:title", content: "AI职场X光｜被架空检测器" },
+      { property: "og:title", content: "AI职场X光｜职场局势诊断" },
       {
         property: "og:description",
         content: "输入你的职场处境，AI 用五个维度帮你完成一次职场 X 光扫描。",
@@ -116,7 +120,7 @@ function TopBar() {
             AI 职场 X 光
           </span>
         </div>
-        <span className="text-xs text-muted-foreground">v1 · 职场局势诊断 · 被架空检测</span>
+        <span className="text-xs text-muted-foreground">v1 · 职场局势诊断</span>
       </div>
     </header>
   );
@@ -175,9 +179,9 @@ function Home({
           </p>
           <p>
             AI 会通过{" "}
-            <DimPill>权力</DimPill> · <DimPill>资源</DimPill> ·{" "}
-            <DimPill>信息</DimPill> · <DimPill>关系</DimPill> ·{" "}
-            <DimPill>替代风险</DimPill>{" "}
+            <DimPill>决策参与</DimPill> · <DimPill>核心资源</DimPill> ·{" "}
+            <DimPill>信息透明度</DimPill> · <DimPill>关键关系</DimPill> ·{" "}
+            <DimPill>岗位替代信号</DimPill>{" "}
             五个维度，帮你判断：
           </p>
           <p className="text-muted-foreground">
@@ -210,11 +214,11 @@ function Home({
         <div className="mt-14 grid gap-4 sm:grid-cols-5">
           {(
             [
-              ["权力", "决策权是否减少"],
-              ["资源", "核心资源是否被转移"],
-              ["信息", "关键信息是否被过滤"],
-              ["关系", "领导信任是否变化"],
-              ["替代风险", "是否出现潜在替代者"],
+              ["决策参与", "决策参与度是否下降"],
+              ["核心资源", "核心资源是否被转移"],
+              ["信息透明度", "关键信息是否被过滤"],
+              ["关键关系", "关键关系是否变化"],
+              ["岗位替代信号", "是否出现明确的职责承接者"],
             ] as const
           ).map(([t, s]) => (
             <div
@@ -228,7 +232,7 @@ function Home({
         </div>
 
         <p className="mt-8 text-xs text-muted-foreground">
-          AI 不会仅凭一个事件判断你是否被架空。分析基于多个信号、持续时间、变化趋势与五个维度的综合判断。
+          AI 不会仅凭单一事件下结论。分析基于多个信号、持续时间、变化趋势与五个维度的综合判断。
         </p>
       </div>
     </section>
@@ -512,6 +516,9 @@ function ReportView({ report, onRestart }: { report: Report; onRestart: () => vo
   const knownFacts = cleanList(report.knownFacts);
   const judgements = cleanList(report.inferences);
   const assumptions = cleanList(report.openAssumptions);
+  const conclusion = conclusionBlocks(report);
+  const observe = dynamicObserveSignals(report);
+  const reversal = reversalAssessment(report);
   return (
     <section className="mx-auto max-w-5xl px-4 py-10 sm:px-6 sm:py-14">
       <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
@@ -539,7 +546,7 @@ function ReportView({ report, onRestart }: { report: Report; onRestart: () => vo
         <div className="rounded-xl border border-border bg-card/60 p-6">
           <div className="text-xs text-muted-foreground">一句话结论</div>
           <p className="mt-3 text-lg leading-8 text-foreground">
-            {cleanCopy(report.headline)}
+            {headlineFor(report)}
           </p>
           {report.mainIssue && (
             <div className="mt-5 border-t border-border/60 pt-4 text-xs">
@@ -549,7 +556,7 @@ function ReportView({ report, onRestart }: { report: Report; onRestart: () => vo
         </div>
         <div className="rounded-xl border border-border bg-card/60 p-6">
           <div className="text-xs text-muted-foreground">当前风险等级</div>
-          <div className="mt-1 text-lg font-medium">{report.totalLevel}</div>
+          <div className="mt-1 text-lg font-medium">{friendlyLevel(report.totalLevel)}</div>
           <div className="mt-4 text-xs text-muted-foreground">综合风险评分</div>
           <div className="mt-2 flex items-baseline gap-3">
             <span className="text-5xl font-semibold tabular-nums">
@@ -594,7 +601,7 @@ function ReportView({ report, onRestart }: { report: Report; onRestart: () => vo
               <span className="text-sm font-medium">
                 {FRIENDLY_DIMENSION_LABEL[d.key]}
               </span>
-              <span className="text-xs text-muted-foreground">{d.level}</span>
+              <span className="text-xs text-muted-foreground">{friendlyLevel(d.level)}</span>
             </div>
             <div className="mt-3 flex items-baseline gap-1">
               <span className="text-3xl font-semibold tabular-nums">{d.score}</span>
@@ -662,19 +669,37 @@ function ReportView({ report, onRestart }: { report: Report; onRestart: () => vo
 
       {/* 6. 误判 */}
       <Section title="这件事，现在还不能下结论">
-        <div className="rounded-lg border border-border/70 bg-secondary/40 p-4 text-sm leading-7">
-          {cleanCopy(report.misjudgment)}
+        <div className="grid gap-3 rounded-lg border border-border/70 bg-secondary/40 p-4 text-sm leading-7">
+          <div>
+            <span className="text-muted-foreground">目前可以确认：</span>
+            {conclusion.confirmed}
+          </div>
+          <div>
+            <span className="text-muted-foreground">目前不能确认：</span>
+            {conclusion.unconfirmed}
+          </div>
+          <div>
+            <div className="text-muted-foreground">还需要观察：</div>
+            <ul className="mt-1 space-y-1">
+              {conclusion.observe.map((s, i) => (
+                <li key={i} className="flex gap-2">
+                  <span className="text-primary">·</span>
+                  <span>{s}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
         </div>
       </Section>
 
       {/* 7. 可调整空间 */}
       <Section title="当前可调整空间">
         <div className="flex items-start gap-4 rounded-lg border border-border/70 bg-card/40 p-4">
-          <span className="text-4xl font-semibold leading-none">
-            {report.reversalSpace}
+          <span className="whitespace-nowrap text-2xl font-semibold leading-none">
+            {reversal.label}
           </span>
           <span className="text-sm leading-7 text-muted-foreground">
-            {reversalHint(report.reversalSpace)}
+            {reversal.hint}
           </span>
         </div>
       </Section>
@@ -682,7 +707,7 @@ function ReportView({ report, onRestart }: { report: Report; onRestart: () => vo
       {/* 8. 未来 30 天观察 */}
       <Section title="未来 30 天，重点观察这 3 个信号">
         <ul className="grid gap-3 sm:grid-cols-3">
-          {cleanList(report.observeSignals).map((s, i) => (
+          {observe.map((s, i) => (
             <li key={i} className="rounded-lg border border-border/70 bg-card/50 p-4 text-sm leading-7">
               {s}
             </li>
