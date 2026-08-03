@@ -10,6 +10,11 @@ import {
   type Report,
 } from "@/lib/ai";
 import {
+  abandonAssessmentFn,
+  completeAssessmentFn,
+  startAssessmentFn,
+} from "@/lib/data/tracking.functions";
+import {
   cleanCopy,
   cleanList,
   conclusionBlocks,
