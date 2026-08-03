@@ -14,7 +14,317 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      assessment_turns: {
+        Row: {
+          anonymous_user_id: string
+          answer: string | null
+          assessment_id: string
+          classified: Json | null
+          created_at: string
+          id: string
+          question: string | null
+          target_dimension: string | null
+          turn_index: number
+        }
+        Insert: {
+          anonymous_user_id: string
+          answer?: string | null
+          assessment_id: string
+          classified?: Json | null
+          created_at?: string
+          id?: string
+          question?: string | null
+          target_dimension?: string | null
+          turn_index: number
+        }
+        Update: {
+          anonymous_user_id?: string
+          answer?: string | null
+          assessment_id?: string
+          classified?: Json | null
+          created_at?: string
+          id?: string
+          question?: string | null
+          target_dimension?: string | null
+          turn_index?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "assessment_turns_assessment_id_fkey"
+            columns: ["assessment_id"]
+            isOneToOne: false
+            referencedRelation: "assessments"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      assessments: {
+        Row: {
+          anonymous_user_id: string
+          career_context_id: string
+          completed_at: string | null
+          created_at: string
+          id: string
+          model_version: string | null
+          prompt_version: string | null
+          started_at: string
+          status: string
+          type: string
+          updated_at: string
+        }
+        Insert: {
+          anonymous_user_id: string
+          career_context_id: string
+          completed_at?: string | null
+          created_at?: string
+          id?: string
+          model_version?: string | null
+          prompt_version?: string | null
+          started_at?: string
+          status?: string
+          type?: string
+          updated_at?: string
+        }
+        Update: {
+          anonymous_user_id?: string
+          career_context_id?: string
+          completed_at?: string | null
+          created_at?: string
+          id?: string
+          model_version?: string | null
+          prompt_version?: string | null
+          started_at?: string
+          status?: string
+          type?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "assessments_anonymous_user_id_fkey"
+            columns: ["anonymous_user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["anonymous_user_id"]
+          },
+          {
+            foreignKeyName: "assessments_career_context_id_fkey"
+            columns: ["career_context_id"]
+            isOneToOne: false
+            referencedRelation: "career_contexts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      baseline_snapshots: {
+        Row: {
+          anonymous_user_id: string
+          assessment_id: string
+          career_context_id: string
+          confidence: number | null
+          core_task_state: number | null
+          created_at: string
+          diagnosis_id: string
+          id: string
+          information_state: number | null
+          issue_type: string | null
+          power_state: number | null
+          resource_state: number | null
+          risk_level: string | null
+          snapshot_data: Json
+          trust_state: number | null
+        }
+        Insert: {
+          anonymous_user_id: string
+          assessment_id: string
+          career_context_id: string
+          confidence?: number | null
+          core_task_state?: number | null
+          created_at?: string
+          diagnosis_id: string
+          id?: string
+          information_state?: number | null
+          issue_type?: string | null
+          power_state?: number | null
+          resource_state?: number | null
+          risk_level?: string | null
+          snapshot_data?: Json
+          trust_state?: number | null
+        }
+        Update: {
+          anonymous_user_id?: string
+          assessment_id?: string
+          career_context_id?: string
+          confidence?: number | null
+          core_task_state?: number | null
+          created_at?: string
+          diagnosis_id?: string
+          id?: string
+          information_state?: number | null
+          issue_type?: string | null
+          power_state?: number | null
+          resource_state?: number | null
+          risk_level?: string | null
+          snapshot_data?: Json
+          trust_state?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "baseline_snapshots_assessment_id_fkey"
+            columns: ["assessment_id"]
+            isOneToOne: false
+            referencedRelation: "assessments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "baseline_snapshots_career_context_id_fkey"
+            columns: ["career_context_id"]
+            isOneToOne: false
+            referencedRelation: "career_contexts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "baseline_snapshots_diagnosis_id_fkey"
+            columns: ["diagnosis_id"]
+            isOneToOne: false
+            referencedRelation: "diagnoses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      career_contexts: {
+        Row: {
+          anonymous_user_id: string
+          created_at: string
+          ended_at: string | null
+          id: string
+          status: string
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          anonymous_user_id: string
+          created_at?: string
+          ended_at?: string | null
+          id?: string
+          status?: string
+          title?: string
+          updated_at?: string
+        }
+        Update: {
+          anonymous_user_id?: string
+          created_at?: string
+          ended_at?: string | null
+          id?: string
+          status?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "career_contexts_anonymous_user_id_fkey"
+            columns: ["anonymous_user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["anonymous_user_id"]
+          },
+        ]
+      }
+      diagnoses: {
+        Row: {
+          anonymous_user_id: string
+          assessment_id: string
+          career_context_id: string
+          conclusion: string | null
+          confidence: number | null
+          created_at: string
+          five_dimensions: Json
+          id: string
+          issue_type: string
+          key_facts: Json
+          key_signals: Json
+          model_version: string | null
+          prompt_version: string | null
+          report_data: Json | null
+          risk_level: string | null
+          risk_score: number | null
+        }
+        Insert: {
+          anonymous_user_id: string
+          assessment_id: string
+          career_context_id: string
+          conclusion?: string | null
+          confidence?: number | null
+          created_at?: string
+          five_dimensions?: Json
+          id?: string
+          issue_type?: string
+          key_facts?: Json
+          key_signals?: Json
+          model_version?: string | null
+          prompt_version?: string | null
+          report_data?: Json | null
+          risk_level?: string | null
+          risk_score?: number | null
+        }
+        Update: {
+          anonymous_user_id?: string
+          assessment_id?: string
+          career_context_id?: string
+          conclusion?: string | null
+          confidence?: number | null
+          created_at?: string
+          five_dimensions?: Json
+          id?: string
+          issue_type?: string
+          key_facts?: Json
+          key_signals?: Json
+          model_version?: string | null
+          prompt_version?: string | null
+          report_data?: Json | null
+          risk_level?: string | null
+          risk_score?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "diagnoses_assessment_id_fkey"
+            columns: ["assessment_id"]
+            isOneToOne: false
+            referencedRelation: "assessments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "diagnoses_career_context_id_fkey"
+            columns: ["career_context_id"]
+            isOneToOne: false
+            referencedRelation: "career_contexts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      users: {
+        Row: {
+          anonymous_user_id: string
+          created_at: string
+          id: string
+          last_active_at: string
+          updated_at: string
+        }
+        Insert: {
+          anonymous_user_id: string
+          created_at?: string
+          id?: string
+          last_active_at?: string
+          updated_at?: string
+        }
+        Update: {
+          anonymous_user_id?: string
+          created_at?: string
+          id?: string
+          last_active_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
