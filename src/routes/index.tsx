@@ -52,6 +52,7 @@ function Index() {
   const [initial, setInitial] = useState("");
   const [history, setHistory] = useState<QAItem[]>([]);
   const [report, setReport] = useState<Report | null>(null);
+  const assessmentIdRef = useRef<string | null>(null);
 
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -66,6 +67,13 @@ function Index() {
             setHistory([]);
             setReport(null);
             setStage("interview");
+            // 数据层：静默创建检测记录，失败不影响问诊
+            assessmentIdRef.current = null;
+            startAssessmentFn({ data: { type: "INITIAL" } })
+              .then((r) => {
+                assessmentIdRef.current = r.assessmentId;
+              })
+              .catch(() => {});
           }}
         />
         </div>
@@ -77,7 +85,12 @@ function Index() {
           history={history}
           setHistory={setHistory}
           onDone={() => setStage("scanning")}
-          onBack={() => setStage("home")}
+          onBack={() => {
+            const id = assessmentIdRef.current;
+            if (id) abandonAssessmentFn({ data: { assessmentId: id } }).catch(() => {});
+            assessmentIdRef.current = null;
+            setStage("home");
+          }}
         />
         </div>
       )}
@@ -88,6 +101,22 @@ function Index() {
             const r = await aiService.generateReport(initial, history);
             setReport(r);
             setStage("report");
+            const id = assessmentIdRef.current;
+            if (id) {
+              completeAssessmentFn({
+                data: {
+                  assessmentId: id,
+                  initial,
+                  history: history.map((h) => ({
+                    question: h.question,
+                    answer: h.answer,
+                    targetDimension: h.targetDimension,
+                    classified: h.classified,
+                  })),
+                  report: r as unknown as Record<string, unknown>,
+                },
+              }).catch(() => {});
+            }
           }}
         />
         </div>
