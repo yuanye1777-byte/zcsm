@@ -5,6 +5,9 @@ import { getRequestHeader, setResponseHeader } from "@tanstack/react-start/serve
 
 import { CURRENT_MODEL_VERSION, CURRENT_PROMPT_VERSION } from "../ai/version";
 import type { Report } from "../ai/types";
+import type { Json } from "@/integrations/supabase/types";
+
+const toJson = (v: unknown): Json => JSON.parse(JSON.stringify(v ?? null)) as Json;
 
 const COOKIE_NAME = "xray_uid";
 const COOKIE_MAX_AGE = 60 * 60 * 24 * 365 * 2; // 2 年
@@ -149,13 +152,15 @@ export async function updateAssessmentStatus(
   status: "started" | "completed" | "abandoned",
 ): Promise<void> {
   const supabase = await db();
-  const patch: Record<string, unknown> = {
-    status,
-    model_version: CURRENT_MODEL_VERSION,
-    prompt_version: CURRENT_PROMPT_VERSION,
-  };
-  if (status === "completed") patch.completed_at = new Date().toISOString();
-  const { error } = await supabase.from("assessments").update(patch).eq("id", assessmentId);
+  const { error } = await supabase
+    .from("assessments")
+    .update({
+      status,
+      model_version: CURRENT_MODEL_VERSION,
+      prompt_version: CURRENT_PROMPT_VERSION,
+      ...(status === "completed" ? { completed_at: new Date().toISOString() } : {}),
+    })
+    .eq("id", assessmentId);
   if (error) throw error;
 }
 
@@ -180,7 +185,7 @@ export async function saveTurns(input: {
       question: null as string | null,
       answer: input.initial,
       target_dimension: "initial",
-      classified: null as unknown,
+      classified: null as Json,
     },
     ...input.history.map((h, i) => ({
       assessment_id: input.assessmentId,
@@ -189,7 +194,7 @@ export async function saveTurns(input: {
       question: h.question,
       answer: h.answer,
       target_dimension: h.targetDimension ?? null,
-      classified: (h.classified ?? null) as unknown,
+      classified: toJson(h.classified ?? null),
     })),
   ];
   const { error } = await supabase
@@ -228,11 +233,11 @@ export async function saveDiagnosis(input: {
       risk_level: report.totalLevel,
       risk_score: report.totalScore,
       confidence: report.mainIssue?.confidence ?? null,
-      five_dimensions: dimensionMap(report),
-      key_facts: report.knownFacts ?? [],
-      key_signals: report.topSignals ?? [],
+      five_dimensions: toJson(dimensionMap(report)),
+      key_facts: toJson(report.knownFacts ?? []),
+      key_signals: toJson(report.topSignals ?? []),
       conclusion: report.headline,
-      report_data: report as unknown as Record<string, unknown>,
+      report_data: toJson(report),
       model_version: CURRENT_MODEL_VERSION,
       prompt_version: CURRENT_PROMPT_VERSION,
     })
@@ -267,7 +272,7 @@ export async function saveBaselineSnapshot(input: {
       issue_type: input.report.mainIssue?.type ?? "unclear",
       risk_level: input.report.totalLevel,
       confidence: input.report.mainIssue?.confidence ?? null,
-      snapshot_data: {
+      snapshot_data: toJson({
         model_version: CURRENT_MODEL_VERSION,
         prompt_version: CURRENT_PROMPT_VERSION,
         dimensions: input.report.dimensions,
@@ -277,7 +282,7 @@ export async function saveBaselineSnapshot(input: {
         knownFacts: input.report.knownFacts,
         topSignals: input.report.topSignals,
         conclusion: input.report.headline,
-      },
+      }),
     })
     .select("id")
     .single();
